@@ -178,8 +178,8 @@ function ground(x, y, z) {
   return tower.walk(i, x, y) ? f.z : null;
 }
 const floorAt = (x, y) => me.fl === 6 && y < 19.1 ? platform(x, y) : FLOORS[me.fl].z;
-function go(where) { if (typeof where === 'number') return place(where, 20, 21.8, 0); me.fl = 6; me.sit = where === 'chair'; if (me.sit) { me.x = 20; me.y = 3.22; me.yaw = Math.PI; me.pitch = W < H ? .02 : -.12; } else { me.x = 20; me.y = 18.4; me.yaw = 0; me.pitch = .06; } me.z = floorAt(me.x, me.y); ui(); }
-function place(i, x, y, yaw) { me.sit = false; me.fl = i; me.x = x; me.y = y; me.z = FLOORS[i].z; me.yaw = yaw; me.pitch = .02; tower.snap(me); ui(); }
+function go(where) { if (typeof where === 'number') return place(where, 20, 21.8, 0); me.fl = 6; me.sit = where === 'chair'; if (me.sit) { me.x = 20; me.y = 3.22; me.yaw = Math.PI; me.pitch = W < H ? .02 : -.12; } else { me.x = 20; me.y = 18.4; me.yaw = 0; me.pitch = .06; } me.gz = me.z = floorAt(me.x, me.y); ui(); }
+function place(i, x, y, yaw) { me.sit = false; me.fl = i; me.x = x; me.y = y; me.gz = me.z = FLOORS[i].z; me.yaw = yaw; me.pitch = .02; tower.snap(me); ui(); }
 let label = '';
 function ui() {
   const o = inOffice(); $('chair').hidden = !o || me.sit; $('stand').hidden = !me.sit;
