@@ -194,11 +194,11 @@ def tablet(P):
         vs=[];uv=[]
         for j in range(nz):
             for i in range(nx):
-                x=-1.5+3*i/(nx-1); z=3.2-3.2*j/(nz-1); h=.33+H[j,i]*1.0
+                x=-1.05+2.1*i/(nx-1); z=3.15-3.15*j/(nz-1); h=.21+H[j,i]   # 2.1 x 3.15 m, 4:6 card
                 if i in(0,nx-1): x-=np.sign(x)*(.012+.030*abs(ch[0 if i else 1][j])); h-=.03
                 if j==0: z-=.012+.035*abs(ch[2][i]); h-=.03
                 if j==nz-1: h-=.02
-                vs.append((20+s*x,11.5+s*min(h,.4) if 0 else 11.5-0+s*(min(h,.40)),z0+z)); uv.append((i/(nx-1),1-j/(nz-1)))
+                vs.append((20+s*x,11.5+s*min(h,.4),z0+z)); uv.append((i/(nx-1),1-j/(nz-1)))
         F=[(j*nx+i,(j+1)*nx+i,(j+1)*nx+i+1,j*nx+i+1) for j in range(nz-1) for i in range(nx-1)]
         F=[f[::-1] for f in F]; p.adduv(vs,F[:] if s==1 else F,uv,'stone'); 
         if s==1: A=vs
@@ -206,7 +206,7 @@ def tablet(P):
     # close the four edges between the two carved faces
     loop=[(0,i) for i in range(nx)]+[(j,nx-1) for j in range(1,nz)]+[(nz-1,i) for i in range(nx-2,-1,-1)]+[(j,0) for j in range(nz-2,0,-1)]
     m=lambda j,i:B[j*nx+(nx-1-i)]
-    vs=[A[j*nx+i] for j,i in loop]+[m(j,i) for j,i in loop]; k=len(loop); uv=[((a[0]-18.5)/3*.98,(a[1]-10.9)*.25+a[2]*.2) for a in vs]
+    vs=[A[j*nx+i] for j,i in loop]+[m(j,i) for j,i in loop]; k=len(loop); uv=[((a[0]-18.95)/2.1*.98,(a[1]-10.9)*.25+a[2]*.2) for a in vs]
     p.adduv(vs,[(k+t,k+(t+1)%k,(t+1)%k,t) for t in range(k)],uv,'stone_side',False)
     l=P('lift'); l.ext(oct_(20,11.5,2.35,1.15,.15),0,.25,'steel',bevel=.02,both=True); l.ext(oct_(20,11.5,2.355,1.155,.15),.10,.15,'led_blue')
     l.ext([oct_(20,11.5,1.95,.85,.12)[0],oct_(20,11.5,1.87,.77,.10)[0][::-1]],.24,.262,'led_blue',cap0=False)

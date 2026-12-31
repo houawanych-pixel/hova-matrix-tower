@@ -2,7 +2,7 @@
 
 The 3D headquarters of Hova Matrix.
 
-## Hova's Office (boss floor) v1.1
+## Hova's Office (boss floor) v1.2
 
 A walk-through of the top floor, traced from blueprint 05B v5.1.
 

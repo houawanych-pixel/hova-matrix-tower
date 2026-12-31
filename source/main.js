@@ -129,7 +129,7 @@ function pose() {
   for (const [n, k] of [['hatch_L', -1], ['hatch_R', 1]]) G[n].position.set(k * 2.55 * slide, -.34 * drop, 0);
   const y = -3.95 * (1 - rise); G.tablet.position.y = G.lift.position.y = y; G.tablet.visible = G.lift.visible = t > .9;
   const b = ss(-3.4, -.4, y); stoneMat.lightMapIntensity = stoneSide.lightMapIntensity = LT_MAX * Math.PI * (.10 + .90 * b);
-  stoneMat.emissiveIntensity = .5 * rise + 2.6 * ss(7.6, 9, t); const f = ss(.9, 2.4, t) * (1 - .72 * ss(7.6, 9, t));
+  stoneMat.emissiveIntensity = .5 * rise + 2.2 * ss(7.6, 9, t); const f = ss(.9, 2.4, t) * (1 - .72 * ss(7.6, 9, t));
   beam.material.uniforms.a.value = f * .4; beam.visible = f > .01; dust.material.opacity = ss(2, 4, t) * .8; dust.visible = t > 1.5;
   const s = ss(.25, .9, t) * (1 - ss(1.6, 2.2, t)); seam.material.color.setRGB(1.2 * s, 3.2 * s, 7 * s); seam.visible = s > .01;
   S.shake = S.dir ? (ss(1, 1.6, t) * (1 - ss(8, 8.6, t))) : 0;
