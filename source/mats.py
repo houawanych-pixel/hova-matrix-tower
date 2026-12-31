@@ -1,6 +1,6 @@
 import bpy,os
 HERE=os.path.dirname(os.path.abspath(__file__))
-SCALE=dict(marble_white=4.8,marble_wall=3.2,wall=3.2,marble_black=2.6,walnut=2.0)
+SCALE=dict(marble_white=4.8,marble_wall=3.2,wall=3.2,marble_black=2.6,walnut=2.0,parquet=2.4,carpet=2.0)
 def mk(name,col=(1,1,1),r=.5,metal=0,tex=None,emit=None,es=0,alpha=1,normal=None,spec=.5,coat=0):
     m=bpy.data.materials.get('HM_'+name) or bpy.data.materials.new('HM_'+name); m.use_nodes=True; t=m.node_tree; t.nodes.clear()
     o=t.nodes.new('ShaderNodeOutputMaterial'); b=t.nodes.new('ShaderNodeBsdfPrincipled'); t.links.new(b.outputs[0],o.inputs[0]); b.location=(-300,0)
@@ -40,3 +40,9 @@ def world_city(coll):
             for i in range(k+1): t=-A+2*A*i/k; vs.append((20+R*math.sin(t),8-R*math.cos(t),z)); uv.append((1-i/k,v))
         p.adduv(vs,[(i+1,i,i+k+1,i+k+2) for i in range(k)],uv,n); ob=p.build(coll,{n:emis(n,f,s,a)},{}); out.append(ob)
     return out
+def tower_mats():
+    M=all_mats()
+    M.update(parquet=mk('parquet',tex='parquet.jpg',r=.28,coat=.3),carpet=mk('carpet',tex='carpet.jpg',r=.95),dark=mk('dark',(.022,.023,.027),.42),fabric=mk('fabric',(.16,.145,.13),.9),velvet=mk('velvet',(.20,.012,.03),.75),
+     plant=mk('plant',(.030,.095,.028),.5),white=mk('white',(.72,.70,.67),.35),mirror=mk('mirror',(.75,.76,.78),.04,1),clear=mk('clear',(.8,.9,.95),.03,alpha=.14),cardboard=mk('cardboard',(.36,.24,.13),.85),
+     screens=mk('screens',(0,0,0),.15,emit='screens.jpg',es=1.7))
+    return M

@@ -30,13 +30,14 @@ def window(P):
     path=arc(20,14.5,14.5,-A0,A0,43)
     for z,h in((.9,.16),(7.78,.22)):
         m.sweep([(-.13,z),(.13,z),(.13,z+h*.6),(.07,z+h),(-.07,z+h),(-.13,z+h*.6)],path,'bronze')
+LEAVES=True
 def doors(P):
     d=P('doors')
     for x,y,o,w,t in J['doors']:
         H=2.8 if t=='main' else 2.1
         fr=FR((1,0,0),(0,0,1),(0,-1,0),(x,y,0)) if o=='h' else FR((0,1,0),(0,0,1),((1 if x<20 else -1),0,0),(x,y,0))
         n=2 if t=='main' else 1
-        for i in range(n):
+        for i in range(n if LEAVES else 0):
             a=-w/2+i*w/n+.03; b=-w/2+(i+1)*w/n-.03
             if n==2: a,b=(a,-.006) if i==0 else (.006,b)
             wood='walnut' if o=='h' else 'glass_black'
