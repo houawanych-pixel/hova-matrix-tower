@@ -1,0 +1,1 @@
+export default async (p) => { await p.evaluate(() => { window.__lock = false; }); await p.evaluate(() => window.office.place(0, 20, 14, 0)); for (let i = 0; i < 9; i++) { await p.waitForTimeout(4000); const q = await p.evaluate(() => window.office.q); console.log('quality', q); if (!q) break; } await p.waitForTimeout(4000); await p.screenshot({ path: '../out/w_low.png' }); };
