@@ -29,5 +29,5 @@ for k in('lobby','club','museum','show','game','vault','boss'):
                 m=max(1,min(40,int(A*4))); r1,r2=np.random.rand(2,m); q=r1**.5; w=U[0]*(1-q)[:,None]+U[1]*(q*(1-r2))[:,None]+U[2]*(q*r2)[:,None]
                 px=np.clip((w*N).astype(int),0,N-1); L=LM[N-1-px[:,1],px[:,0]]; s[i]+=[*(L.mean(0)*A),A]
     K=s[:,:3]/np.maximum(s[:,3:],1e-6); K[s[:,3]<.05]=K[s[:,3]>=.05].mean(0); print(k,[(r['n'],K[i].mean().round(2)) for i,r in enumerate(rm)])
-    O[k]=dict(top=T[k]['top'],h=T[k]['h'],rooms=[[r['n'],*r['box'],*[round(float(x)/R0,3) for x in K[i]]] for i,r in enumerate(rm)],fur=[[q[0]+(str(int(q[4])) if q[0] in('screen','arcade','work') else ''),*q[1:4]] for q in T[k]['fur']],doors=[d for d in T[k]['doors'] if d[4]!='open'],walk=T[k]['walk'],pillars=T[k]['pillars'])
+    O[k]=dict(top=T[k]['top'],h=T[k]['h'],rooms=[[r['n'],*r['box'],*[round(float(x)/R0,3) for x in K[i]]] for i,r in enumerate(rm)],fur=[[q[0]+(str(int(q[4])) if q[0] in('screen','arcade','work') else ''),*q[1:4]] for q in T[k]['fur']],doors=[d for d in T[k]['doors'] if d[4]!='open'],walk=T[k]['walk'],wall=T[k]['wall'],pillars=T[k]['pillars'])
 json.dump(O,open('out/tdata.json','w')); print(os.path.getsize('out/tdata.json')//1024,'kb')

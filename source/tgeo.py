@@ -182,8 +182,13 @@ for k,l in LV.items():
             for j in range(400):
                 p=(i*.1+.05,j*.1+.05)
                 if 4.96<p[0]<35.04 and p[1]<19.04: seen[i,j]=0
+    TALL={'shelf','larder','rack','goldrack','coldroom','cinema','golfscreen','chefrange','clubwall','fridge','stall','screen','truss','backdrop','sauna'}; B_=prep(U([W]+[Point(q).buffer(.7) for q in l['P']]+[foot(p) for p in fur if p[0] in TALL and p[0]!='truss'])); wall=np.zeros((400,400),bool)
+    for i in range(400):
+        for j in range(400): x_,y_=i*.1+.05,j*.1+.05; wall[i,j]=x_<.3 or x_>39.7 or y_<.3 or y_>39.7 or B_.contains(Point(x_,y_))
+    if k=='vault': wall|=~seen&False
+    wbits=np.packbits(wall.T.astype(np.uint8).ravel(),bitorder='little').tobytes()
     bits=np.packbits(seen.T.astype(np.uint8).ravel(),bitorder='little').tobytes()
-    OUT[k]=dict(name=l['name'],z=l['z'],h=l['h'],top=top,core=[[a,b,rings(g)] for a,b,g in core],runs=runs,rooms=rooms,doors=[list(d) for d in D if d not in full],thr=rings(openfl) if openfl is not None else [],pillars=[list(p) for p in l['P']],void=l['void'],up=l['up'],down=l['down'],fur=[list(p) for p in fur],walk=base64.b64encode(bits).decode())
+    OUT[k]=dict(name=l['name'],z=l['z'],h=l['h'],top=top,core=[[a,b,rings(g)] for a,b,g in core],runs=runs,rooms=rooms,doors=[list(d) for d in D if d not in full],thr=rings(openfl) if openfl is not None else [],pillars=[list(p) for p in l['P']],void=l['void'],up=l['up'],down=l['down'],fur=[list(p) for p in fur],walk=base64.b64encode(bits).decode(),wall=base64.b64encode(wbits).decode())
 SB=box(9,1.2,31,14.8); star=Polygon([(8*0+20+(3.4 if i%2==0 else 1.15)*math.cos(math.pi/8*i*1+0),8+(3.4 if i%2==0 else 1.15)*math.sin(math.pi/8*i)) for i in range(16)]); OUT['star']=rings(star)
 LB=box(.15,.15,39.85,19.85).buffer(-.37,join_style=2); star=U([star]); path=U([box(18,.5,22,19.6),box(12.6,17.0,27.4,19.6)]).intersection(LB); ringp=U([Point(20,8).buffer(4.3,48)]); path=U([path,ringp]).difference(star); pl=path.buffer(.05,join_style=2).intersection(LB).difference(U([path,star])); OUT['lob_path']=rings(path); OUT['lob_line']=rings(pl); OUT['lob_field']=rings(LB.difference(U([path,pl,star])))
 OUT['pool']=rings(POOLS); OUT['cope']=rings(POOLS.buffer(.45).difference(POOLS)); json.dump(OUT,open('tower.json','w')); print('kb',os.path.getsize('tower.json')//1024,'bad',bad)

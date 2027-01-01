@@ -24,6 +24,7 @@ const GAIN = { boss: 1.55, lobby: 1.2, vault: 1.15, club: 1.25, museum: 1.3 };
 export function makeTower({ scene, T, M, lit, patch, std, led, LM_MAX, kit, boss, loadGlb, tex, SND }) {
   for (const k in DATA) DATA[k].gain = GAIN[k] ?? 1;
   const walkMap = {}; for (const k in DATA) { const s = atob(DATA[k].walk), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); walkMap[k] = a; }
+  const wallMap = {}; for (const k in DATA) { const s = atob(DATA[k].wall), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); wallMap[k] = a; }
   const at = z => { let b = 0; for (let i = 0; i < FLOORS.length; i++) if (z > FLOORS[i].z - .6) b = i; return b; };
   const bit = (k, x, y) => { const i = Math.floor(x * 10), j = Math.floor(y * 10); if (i < 0 || j < 0 || i > 399 || j > 399) return false; const n = j * 400 + i; return !!(walkMap[k][n >> 3] >> (n & 7) & 1); };
   // materials: baked rooms get their own light map, furniture carries its light in its corners
@@ -96,7 +97,7 @@ export function makeTower({ scene, T, M, lit, patch, std, led, LM_MAX, kit, boss
   // street level outside
   const gc = document.createElement('canvas'); gc.width = gc.height = 512; const g = gc.getContext('2d'); g.fillStyle = '#0b0e18'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 512; i += 32) { g.fillStyle = '#141a2b'; g.fillRect(i, 0, 1, 512); g.fillRect(0, i, 512, 1); } g.globalCompositeOperation = 'lighter'; for (let a = 0; a < 40; a++) { const t = a / 40 * Math.PI * 2, x = 256 + 105 * Math.cos(t), y = 256 + 105 * Math.sin(t), r = g.createRadialGradient(x, y, 0, x, y, 16); r.addColorStop(0, 'rgba(255,190,110,.8)'); r.addColorStop(1, 'rgba(255,160,80,0)'); g.fillStyle = r; g.fillRect(x - 16, y - 16, 32, 32); }
   const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace; const plaza = new THREE.Mesh(new THREE.CircleGeometry(109, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: gt })); plaza.position.set(20, GROUND - .12, -20); scene.add(plaza);
-  const tw = { data: i => DATA[FLOORS[i].k], at, shut: false, v: new THREE.Vector2(), calm: matchMedia('(prefers-reduced-motion:reduce)').matches, portal: (i, id) => floor[i]?.portals.find(p => p.id === id),  need, floor,
+  const tw = { wall: (i, x, y) => { const a = Math.floor(x * 10), b = Math.floor(y * 10); if (a < 0 || b < 0 || a > 399 || b > 399) return true; const n = b * 400 + a; return !!(wallMap[FLOORS[i].k][n >> 3] >> (n & 7) & 1); }, light(x, y, z) { const d = DATA[FLOORS[at(z + .2)].k], r = roomAt(d, x, y); if (!r) return [.8, 1, .97, .94]; const m = Math.max(r[5], .05); return [Math.min(1.6, Math.max(.2, m * d.gain)), 1, Math.max(.9, .85 + .15 * r[6] / m), Math.max(.84, .76 + .24 * r[7] / m)]; }, data: i => DATA[FLOORS[i].k], at, shut: false, v: new THREE.Vector2(), calm: matchMedia('(prefers-reduced-motion:reduce)').matches, portal: (i, id) => floor[i]?.portals.find(p => p.id === id),  need, floor,
     walk: (i, x, y) => !!floor[i] && bit(FLOORS[i].k, x, y) && !(tw.shut && y > 23.8 && y < 24.4),
     room(me) { const d = DATA[FLOORS[me.fl].k], r = roomAt(d, me.x, me.y); return r ? title(r[0]) : ''; },
     soft: me => ['THEATER', 'GOLF', 'GEM ROOM', 'ARCADE', 'SCREENING', 'LOUNGE', 'MEETING', 'REVIEW', 'SOUND'].includes(roomAt(DATA[FLOORS[me.fl].k], me.x, me.y)?.[0]),

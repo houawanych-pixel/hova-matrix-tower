@@ -10,6 +10,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { makeTower, FLOORS, TOP, VAULT, GROUND } from './tower.js';
 import { GAMES } from './games.js';
 import { SND } from './sound.js';
+import { makePeople, CAST } from './people.js';
 
 const $ = id => document.getElementById(id);
 const LM_MAX = __LM_MAX__, LT_MAX = __LT_MAX__, ENV_MAX = __ENV_MAX__;
@@ -79,7 +80,7 @@ function patch(mat, { lm = false, mir = false, vl = false, wat = false } = {}) {
 }
 const std = o => new THREE.MeshStandardMaterial(o);
 
-const G = {}, office = new THREE.Group(); let tower, screenMat, stoneMat, stoneSide, ledBlue, beam, seam, dust, ships = [];
+const G = {}, office = new THREE.Group(); let tower, people, screenMat, stoneMat, stoneSide, ledBlue, beam, seam, dust, ships = [];
 async function build() {
   const T = {}; await Promise.all(Object.entries(files).map(async ([k, p]) => T[k] = await p)); const g = await modelP;
   T.env.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(T.env).texture; scene.environmentIntensity = ENV_MAX;
@@ -109,6 +110,7 @@ async function build() {
   scene.add(office); office.add(g.scene);
   for (const n of ['hatch_L', 'hatch_R', 'tablet', 'lift']) { const p = new THREE.Group(); p.add(G[n]); (n === 'tablet' || n === 'lift' ? scene : office).add(p); G[n] = p; }
   tower = makeTower({ scene, T, M, lit, patch, std, led, LM_MAX, kit: await kitP, boss: await bossP, loadGlb, tex, SND, arcTex: [T.sky, T.far, T.mid, T.near] });
+  people = makePeople({ scene, loader: glbP, tower, FLOORS, lightAt: tower.light });
   // city outside: three cut-out layers that slide against each other as you walk
   const arc = (t, R, h0, h1, A, k) => { for (const back of [0, 1]) { const s = 48, W = back ? Math.PI - A : A, pos = [], uv = [], ix = []; for (const [z, v] of [[h0, 0], [h1, 1]]) for (let i = 0; i <= s; i++) { const a = (back ? Math.PI : 0) - W + 2 * W * i / s; pos.push(20 + R * Math.sin(a), z, -(8 - R * Math.cos(a))); uv.push(back ? i / s : 1 - i / s, v); }
     for (let i = 0; i < s; i++) ix.push(i, i + 1, i + s + 1, i + 1, i + s + 2, i + s + 1); const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); b.setIndex(ix);
@@ -144,6 +146,14 @@ function pose() {
 function tapDesk() { if (!ready) return; S.dir = S.dir ? -S.dir : (S.t > LEN / 2 ? -1 : 1); S.lit = 1; SND.play('click', .5); SND.play('vault', .8); hint(S.dir > 0 ? 'The floor is opening' : 'The tablet is going back down', 3500); }
 
 
+// ---------- camera behind the character: shortens at walls, slides back out
+let third = true, boom = 2.6, want3 = 2.9; try { third = localStorage.getItem('tower-view') !== 'first'; } catch { }
+const wallAt = (x, y) => me.fl === TOP && inR(x, y, 4, .3, 36, 19.85) ? false : inStairs(x, y) ? false : tower.wall(me.fl, x, y);
+function behind(dt) { const st = inStairs(me.x, me.y), portrait = W < H, max = st ? 1.5 : portrait ? 3.2 : 2.8, pt = clamp(me.pitch - .10, -1.1, .55), side = st ? 0 : portrait ? .12 : .42, cy = Math.cos(me.yaw), sy = Math.sin(me.yaw), cp = Math.cos(pt), bx = -sy * cp, by = cy * cp, hx = me.x - cy * 0, hy = me.y; // straight back from where you look
+  let d = max; for (let r = .25; r <= max; r += .08) { const k = r / max, x = hx + bx * r - cy * side * k, y = hy + by * r - sy * side * k; if (wallAt(x, y) || wallAt(x + .14, y) || wallAt(x - .14, y) || wallAt(x, y + .14) || wallAt(x, y - .14)) { d = Math.max(.1, r - .2); break; } }
+  if (me.dive) d = Math.min(d, max * .8); boom = d < boom ? d : boom + (d - boom) * Math.min(1, dt * 3.2); const k = boom / max, f = FLOORS[me.fl], top = (inOffice() ? 7.6 : f.h === 8 ? 7.5 : me.fl === TOP ? 7.5 : 3.45) + f.z, head = me.z + me.j * .6 + 1.5 + .22 * k; let h = head - Math.sin(pt) * boom; h = Math.max(me.z + .25, st ? h : Math.min(top, h));
+  cam.position.set(hx + bx * boom - cy * side * k, h, -(hy + by * boom - sy * side * k)); cam.rotation.x = pt; }
+
 // ---------- walking
 const me = { vx: 0, vy: 0, j: 0, vj: 0, run: false, x: 20, y: 18.4, z: 0, yaw: 0, pitch: .06, sit: false, eye: 1.68, fl: TOP }, key = {}, joy = { x: 0, y: 0 };
 const inR = (x, y, a, b, c, d) => x > a && x < c && y > b && y < d;
@@ -176,8 +186,8 @@ function ground(x, y, z) {
   return tower.walk(i, x, y) ? f.z : null;
 }
 const floorAt = (x, y) => me.fl === TOP && y < 19.1 ? platform(x, y) : FLOORS[me.fl].z;
-function go(where) { if (typeof where === 'number') return place(where, 20, 21.8, 0); me.fl = TOP; me.sit = where === 'chair'; if (me.sit) { me.x = 20; me.y = 3.22; me.yaw = Math.PI; me.pitch = W < H ? .02 : -.12; } else { me.x = 20; me.y = 18.4; me.yaw = 0; me.pitch = .06; } me.gz = me.z = floorAt(me.x, me.y); ui(); }
-function place(i, x, y, yaw) { me.sit = false; me.fl = i; me.x = x; me.y = y; me.gz = me.z = FLOORS[i].z; me.yaw = yaw; me.pitch = .02; tower.snap(me); ui(); }
+function go(where) { if (typeof where === 'number') return place(where, 20, 21.8, 0); me.fl = TOP; me.sit = where === 'chair'; if (me.sit) { me.x = 20; me.y = 3.22; me.yaw = Math.PI; me.pitch = W < H ? .02 : -.12; } else { me.x = 20; me.y = 18.4; me.yaw = 0; me.pitch = .06; if (people?.hero) people.hero.rot = null; } me.gz = me.z = floorAt(me.x, me.y); ui(); }
+function place(i, x, y, yaw) { me.sit = false; me.fl = i; me.x = x; me.y = y; me.gz = me.z = FLOORS[i].z; me.yaw = yaw; me.pitch = .02; me.vx = me.vy = me.j = me.vj = 0; boom = 2.8; if (people?.hero) people.hero.rot = null; tower.snap(me); ui(); }
 let label = '';
 function ui() {
   const o = inOffice(); $('chair').hidden = !o || me.sit; $('stand').hidden = !me.sit;
@@ -204,7 +214,7 @@ function move(dt) {
   if (me.j > 0 || me.vj > 0) { me.vj -= 13 * dt; me.j = Math.max(0, me.j + me.vj * dt); if (!me.j) { me.vj = 0; SND.play('step', tower.soft(me) ? .2 : .5, .8); } }
   const speed = Math.hypot(me.vx, me.vy); if (on && me.sit) stand();
   if (speed > .05 && !busy && !me.sit) { const v = speed * dt, dx = me.vx * dt, dy = me.vy * dt, ox = me.x, oy = me.y;
-    let n = Math.max(1, Math.ceil(v / .12)); while (n--) { const k = Math.max(1, Math.ceil(v / .12)), a = dx / k, b = dy / k; for (const [p, q] of [[a, b], [a, 0], [0, b]]) { if (!p && !q) continue; const g = ground(me.x + p, me.y + q, me.gz ?? me.z); if (g !== null) { me.x += p; me.y += q; me.gz = g; break; } } }
+    let n = Math.max(1, Math.ceil(v / .12)); while (n--) { const k = Math.max(1, Math.ceil(v / .12)), a = dx / k, b = dy / k; for (const [p, q] of [[a, b], [a, 0], [0, b]]) { if (!p && !q) continue; const g = ground(me.x + p, me.y + q, me.gz ?? me.z); if (g !== null && !people.hit(me.fl, me.x + p, me.y + q, me.x, me.y)) { me.x += p; me.y += q; me.gz = g; break; } } }
     me.fl = tower.at(me.gz ?? me.z); ui(); walked += Math.hypot(me.x - ox, me.y - oy); if (walked > (me.fast ? 1.35 : .82)) { walked = 0; if (!me.j) SND.play('step', tower.soft(me) ? .1 : .34, .92 + Math.random() * .16); } me.bob = (me.bob ?? 0) + v;
     atScreen(dt, dy < -v * .35); } else atScreen(dt, false);
   if (!me.sit && inOffice() && hatchBusy() && inR(me.x, me.y, 17.1, 9.85, 22.9, 13.15)) me.y += (me.y > 11.5 ? 1 : -1) * dt * 3.5; // step off before it opens
@@ -215,10 +225,10 @@ function jump() { if (busy || me.dive) return; if (me.sit) return stand(); if (m
 let push = 0, walked = 0; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 function atScreen(dt, toward) { const p = tower.floor[me.fl]?.portals.find(p => Math.abs(me.x - p.x) < 1.75 && me.y < p.y + 1.15); $('enter').hidden = !p || busy; if (p && $('enter').dataset.id !== p.id) { $('enter').dataset.id = p.id; $('enter').textContent = 'Enter ' + p.n; }
   push = p && toward && me.y < p.y + .62 ? push + dt : 0; if (push > .1) dive(p); }
-async function dive(p) { if (busy) return; busy = true; push = 0; $('enter').hidden = true; panel(false); tower.need(me.fl); const a = { x: me.x, y: me.y, yaw: Math.atan2(Math.sin(me.yaw), Math.cos(me.yaw)), pitch: me.pitch }, T = calm ? 500 : 1500, t0 = performance.now(); SND.play('portal', 1.1, .9); navigator.vibrate?.(30); $('dive').style.backgroundImage = `url(${new URL('./assets/games/' + p.id + '.webp', import.meta.url).href})`; me.dive = true;
+async function dive(p) { if (busy) return; me.step = 0; busy = true; push = 0; $('enter').hidden = true; panel(false); tower.need(me.fl); const a = { x: me.x, y: me.y, yaw: Math.atan2(Math.sin(me.yaw), Math.cos(me.yaw)), pitch: me.pitch }, T = calm ? 500 : 1500, t0 = performance.now(); SND.play('portal', 1.1, .9); navigator.vibrate?.(30); $('dive').style.backgroundImage = `url(${new URL('./assets/games/' + p.id + '.webp', import.meta.url).href})`; me.dive = true;
   await new Promise(done => { const s = () => { const k = Math.min(1, (performance.now() - t0) / T), e = k * k * (3 - 2 * k); me.x = a.x + (p.x - a.x) * Math.min(1, e * 1.6); me.y = a.y + (p.y + .1 - a.y) * e * e; me.yaw = a.yaw * (1 - Math.min(1, e * 1.5)); me.pitch = a.pitch * (1 - e); me.z += (FLOORS[me.fl].z - .52 * e - me.z) * .2; p.diving = Math.max(.001, (k - .35) / .65); if (k > .8) $('dive').classList.add('on'); k < 1 ? setTimeout(s, 12) : done(); }; s(); });
   await wait(260); SND.hush(); try { history.replaceState(null, '', '?from=' + p.id); } catch { } location.href = 'play.html?g=' + p.id; }
-function emerge(id) { const g = GAMES[id], i = g ? FLOORS.findIndex(f => f.g === g.f) : -1, p = i < 0 ? null : tower.portal(i, id); if (!p) return false; for (const q of tower.floor[i].portals) q.diving = undefined; me.dive = false; busy = false; p.amp = 1.6; place(i, p.x, p.y + 1, 0); me.step = 1.6; $('dive').classList.remove('on'); SND.back(); return true; }
+function emerge(id) { const g = GAMES[id], i = g ? FLOORS.findIndex(f => f.g === g.f) : -1, p = i < 0 ? null : tower.portal(i, id); if (!p) return false; for (const q of tower.floor[i].portals) q.diving = undefined; me.dive = false; busy = false; p.amp = 1.6; place(i, p.x, p.y + .5, 0); me.step = third ? 2.2 : 1.6; $('dive').classList.remove('on'); SND.back(); return true; }
 addEventListener('pageshow', e => { if (e.persisted && ready) emerge(new URLSearchParams(location.search).get('from')); });
 function stand() { me.sit = false; me.x = 18.6; me.y = 3.1; me.gz = me.z = .9; ui(); }
 const ray = new THREE.Raycaster(), desk = new THREE.Box3(new THREE.Vector3(14, .9, -5.4), new THREE.Vector3(26, 1.78, -4.2));
@@ -237,11 +247,20 @@ const runBtn = v => { me.run = v; $('run').setAttribute('aria-pressed', v); }; $
 const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement), fsUi = () => { $('full').textContent = fsOn() ? 'Exit full screen' : 'Full screen'; $('full').hidden = !fsOn() && matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches; };
 $('full').onclick = async () => { const d = document, r = d.documentElement; try { if (fsOn()) await (d.exitFullscreen ?? d.webkitExitFullscreen).call(d); else { const f = r.requestFullscreen ?? r.webkitRequestFullscreen; if (!f) throw 0; await f.call(r, { navigationUI: 'hide' }); } } catch { hint('This browser keeps its bars. Use its menu, choose Add to Home Screen, and open the tower from there: it runs full screen.', 9000); } fsUi(); };
 for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { fsUi(); setTimeout(size, 250); });
-addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; key[e.code] = 1; if (e.code === 'Escape') panel(false); if (e.code === 'Enter' && !$('enter').hidden) $('enter').click(); if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jump(); } if (e.code === 'KeyE' && inOffice() && !e.repeat) tapDesk(); if (e.code === 'KeyF' && !e.repeat) $('full').click(); if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', e => key[e.code] = 0); addEventListener('blur', () => { for (const k in key) key[k] = 0; });
+addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; key[e.code] = 1; if (e.code === 'Escape') { panel(false); choose(false); } if (e.code === 'KeyC' && !e.repeat) choose($('chars').hidden); if (e.code === 'KeyV' && !e.repeat) $('viewb').click(); if (e.code === 'Enter' && !$('enter').hidden) $('enter').click(); if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jump(); } if (e.code === 'KeyE' && inOffice() && !e.repeat) tapDesk(); if (e.code === 'KeyF' && !e.repeat) $('full').click(); if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', e => key[e.code] = 0); addEventListener('blur', () => { for (const k in key) key[k] = 0; });
 $('enter').onclick = () => { const p = tower.portal(me.fl, $('enter').dataset.id); if (p) dive(p); };
 $('snd').onclick = () => { $('snd').textContent = SND.toggle() ? 'Sound is on' : 'Sound is off'; }; $('snd').textContent = SND.on ? 'Sound is on' : 'Sound is off';
 addEventListener('click', e => { if (e.target.closest('button')) SND.play('click', .35); });
 $('chair').onclick = () => { go('chair'); hint('Tap your desk', 6000); }; $('stand').onclick = stand;
+const viewUi = () => $('viewb').textContent = third ? 'See through the eyes' : 'See from behind'; $('viewb').onclick = () => { third = !third; try { localStorage.setItem('tower-view', third ? 'third' : 'first'); } catch { } viewUi(); }; viewUi();
+$('more').onclick = () => { const o = $('extra').hidden; $('extra').hidden = !o; $('more').setAttribute('aria-expanded', o); };
+// choose your character
+let heroPick = 'B0'; try { heroPick = localStorage.getItem('tower-hero') ?? heroPick; } catch { } if (!CAST.some(c => c[0] === heroPick)) heroPick = 'B0';
+CAST.forEach(([id, n, r], i) => { const b = document.createElement('button'); b.dataset.c = id; b.innerHTML = '<i></i><b></b><span></span>'; b.children[0].style.backgroundPosition = `${(i % 10) / 9 * 100}% ${i < 10 ? 0 : 100}%`; b.children[1].textContent = n; b.children[2].textContent = r; b.onclick = () => pick(id); $('cast').append(b); });
+const castUi = () => document.querySelectorAll('#cast button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === heroPick));
+async function pick(id) { const old = heroPick; heroPick = id; castUi(); const b = document.querySelector(`#cast [data-c="${id}"]`); b.classList.add('wait'); try { await people.setHero(id); try { localStorage.setItem('tower-hero', id); } catch { } if (!third) { third = true; viewUi(); } choose(false); hint('You are ' + CAST.find(c => c[0] === id)[1], 2500); } catch (e) { console.error(e); heroPick = old; castUi(); hint('That character could not load. Check your connection and try again.', 5000); } b.classList.remove('wait'); }
+function choose(on) { $('chars').hidden = !on; if (on) { panel(false); $('extra').hidden = true; castUi(); } }
+$('who').onclick = () => choose($('chars').hidden); $('cclose').onclick = () => choose(false);
 $('lifts').onclick = () => panel($('panel').hidden, cabIn); $('pclose').onclick = () => panel(false);
 for (let i = TOP; i >= 0; i--) { const b = document.createElement('button'), t = document.createElement('b'); t.textContent = i + 1; b.append(t, FLOORS[i].n); b.dataset.f = i; b.onclick = () => travel(i); $('floors').append(b); }
 // sideways: ask the phone to turn the page; if it will not, turn the picture itself
@@ -253,7 +272,7 @@ let ht; function hint(t, ms) { $('hint').textContent = t; $('hint').classList.ad
 // ---------- drawing, with automatic quality so phones stay smooth
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); composer.addPass(new RenderPass(scene, cam)); const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .16, .45, 1.6); composer.addPass(bloom); composer.addPass(new OutputPass());
 let q = touch ? 1 : 2; const Q = [[1, .35, false], [1.5, .5, true], [2, .75, true]];
-function size() { orient(); const w = W, h = H, [pr, mr, bl] = Q[q], p = Math.min(devicePixelRatio || 1, pr); renderer.setPixelRatio(p); renderer.setSize(w, h, false); composer.setPixelRatio(p); composer.setSize(w, h); bloom.enabled = bl; mirror.rt.setSize(Math.round(w * p * mr), Math.round(h * p * mr)); cam.aspect = w / h; cam.fov = fov0 = w < h ? 82 : h < 520 ? 60 : 66; cam.updateProjectionMatrix(); }
+function size() { orient(); const w = W, h = H, [pr, mr, bl] = Q[q], p = Math.min(devicePixelRatio || 1, pr); renderer.setPixelRatio(p); renderer.setSize(w, h, false); composer.setPixelRatio(p); composer.setSize(w, h); bloom.enabled = bl; if (people) people.cap = [3, 6, 9][q]; mirror.rt.setSize(Math.round(w * p * mr), Math.round(h * p * mr)); cam.aspect = w / h; cam.fov = fov0 = w < h ? 82 : h < 520 ? 60 : 66; cam.updateProjectionMatrix(); }
 addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 200));
 let fov0 = 66; let ready = false, last = 0, acc = 0, fr = 0;
 function frame(now) {
@@ -264,12 +283,12 @@ function frame(now) {
   const sh = S.shake * .006 * (matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1); cam.position.set(me.x + Math.sin(now * .071) * sh, me.z + me.j + (calm ? 0 : .022 * Math.abs(Math.sin((me.bob ?? 0) * 2.1)) * Math.min(1, Math.hypot(me.vx, me.vy) / 3)) + (me.sit ? 1.32 + .56 * S.up : me.eye) + Math.sin(now * .093) * sh, -(me.y + (me.sit ? .5 * S.up : 0))); cam.rotation.set(me.pitch - (me.sit ? .12 * S.up : 0), me.yaw + 0, 0);
   { const fv = fov0 + (me.fast && !calm ? 6 : 0); if (Math.abs(cam.fov - fv) > .05) { cam.fov += (fv - cam.fov) * Math.min(1, dt * 6); cam.updateProjectionMatrix(); } }
   // yaw 0 faces the window (+z in three)
-  cam.rotation.y += Math.PI; cam.updateMatrixWorld();
+  cam.rotation.y += Math.PI; if (third && people.hero && !me.sit) behind(dt); cam.updateMatrixWorld(); const show = third && !me.sit && boom > .55 && !(me.dive && (tower.floor[me.fl].portals.find(p => p.diving)?.diving ?? 0) > .45); people.heroFrame(me, dt, show); if (ready) people.frame(me.fl, me, dt);
   for (const s of ships) { const u = s.userData, a = ((u.o + now / 1000 * u.v) % 2.4 + 2.4) % 2.4 - 1.2; s.position.set(20 + u.R * Math.sin(a), u.h + Math.sin(now / 1900 + u.o * 9) * .5, -(8 - u.R * Math.cos(a))); s.rotation.y = -Math.atan2(u.R * Math.sin(a), u.R * Math.cos(a)) * -1 + (u.v < 0 ? Math.PI : 0); }
   if (dust.visible) { const p = dust.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, (p.getY(i) + dt * (.12 + (i % 7) * .03)) % 4.2); p.needsUpdate = true; }
   renderMirror(); composer.render();
   if (ready && raw < .5) { acc += raw; fr++; if (fr >= 50) { const f = fr / acc; acc = fr = 0; if (f < 27 && q > 0 && !window.__lock) { q--; size(); } } }
 }
-build().then(async () => { const id = new URLSearchParams(location.search).get('from'), g = GAMES[id]; tower.onDoor = t => SND.play('door', t === 'lift' ? .5 : .75, t === 'main' ? .85 : 1); total += 1; await Promise.all([0, ...(g ? [FLOORS.findIndex(f => f.g === g.f)] : [])].map(i => tower.need(i).then(step))); size(); if (!emerge(id)) { place(0, 20, 2.2, Math.PI); } pose(); ready = true; last = performance.now(); renderer.setAnimationLoop(frame); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 900); hint(touch ? 'Left thumb walks, push further to run. Right thumb looks around. The lifts are straight ahead.' : 'W A S D walks, Shift runs, Space jumps, F is full screen. Drag to look around.', 9000); if (!touch) $('joy').hidden = $('jump').hidden = $('run').hidden = true; fsUi(); tower.rest(); })
+build().then(async () => { const id = new URLSearchParams(location.search).get('from'), g = GAMES[id]; tower.onDoor = t => SND.play('door', t === 'lift' ? .5 : .75, t === 'main' ? .85 : 1); total += 1; await Promise.all([0, ...(g ? [FLOORS.findIndex(f => f.g === g.f)] : [])].map(i => tower.need(i).then(step))); await people.setHero(heroPick).catch(e => console.error(e)); size(); if (!emerge(id)) { place(0, 20, 5.4, Math.PI); } pose(); ready = true; last = performance.now(); renderer.setAnimationLoop(frame); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 900); let seenCast = true; try { seenCast = !!localStorage.getItem('tower-hero'); } catch { } if (!seenCast && !id) choose(true); hint(touch ? 'Left thumb walks, push further to run. Right thumb looks around. The lifts are straight ahead.' : 'W A S D walks, Shift runs, Space jumps, F is full screen. Drag to look around.', 9000); if (!touch) $('joy').hidden = $('jump').hidden = $('run').hidden = true; fsUi(); tower.rest(); })
   .catch(e => { console.error(e); $('msg').textContent = 'The tower could not load. Close this page and open it again.'; });
-window.office = { jump, joy, dive, emerge, SND, TOP, VAULT, get busy() { return busy; }, step(dt) { key.KeyW = 1; move(dt); key.KeyW = 0; }, get tower() { return tower; }, ground, travel, place, FLOORS, me, S, go, tapDesk, tapAt, free, floorAt, cam, scene, renderer, G, get q() { return q; } };
+window.office = { get people() { return people; }, pick, choose, get third() { return third; }, set third(v) { third = v; viewUi(); }, jump, joy, dive, emerge, SND, TOP, VAULT, get busy() { return busy; }, step(dt) { key.KeyW = 1; move(dt); key.KeyW = 0; }, get tower() { return tower; }, ground, travel, place, FLOORS, me, S, go, tapDesk, tapAt, free, floorAt, cam, scene, renderer, G, get q() { return q; } };
