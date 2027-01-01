@@ -36,7 +36,7 @@ const files = {
   sky: tex('sky.webp', { rep: false, flip: true }), far: tex('city_far.webp', { rep: false, flip: true }), mid: tex('city_mid.webp', { rep: false, flip: true }), near: tex('city_near.webp', { rep: false, flip: true }) };
 const glbP = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const loadGlb = f => import(new URL('./assets/' + f + '.js', import.meta.url).href).then(m => { const s = atob(m.default), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return glbP.parseAsync(a.buffer, ''); });
-total += 6; const [modelP, kitP, bossP] = ['model', 'kit', 'boss'].map(f => loadGlb(f).then(g => { step(); return g; }));
+total += 4; const [modelP, kitP, bossP] = ['model', 'kit', 'boss'].map(f => loadGlb(f).then(g => { step(); return g; }));
 
 // ---------- planar mirror for the polished floor
 const mirror = { rt: new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 }), cam: new THREE.PerspectiveCamera(), mat: { value: new THREE.Matrix4() }, tex: { value: null }, on: { value: 1 }, y: { value: 0 } };
@@ -57,9 +57,10 @@ function renderMirror() {
 }
 // baked light does all the diffuse work; reflections are shaded by it, and the floor uses the mirror
 const maps = THREE.ShaderChunk.lights_fragment_maps;
-function patch(mat, { lm = false, mir = false, vl = false } = {}) {
+const clock = { value: 0 };
+function patch(mat, { lm = false, mir = false, vl = false, wat = false } = {}) {
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { mTex: mirror.tex, mMat: mirror.mat, mOn: mirror.on, mY: mirror.y });
+    Object.assign(s.uniforms, { mTex: mirror.tex, mMat: mirror.mat, mOn: mirror.on, mY: mirror.y, mT: clock });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
     let m = maps; if (lm) m = m.replace(/iblIrradiance \+= getIBLIrradiance\([^;]*;/, '');
     m += lm ? '\nradiance*=clamp(dot(texture2D(lightMap,vLightMapUv).rgb,vec3(.33))*lightMapIntensity*.55+.06,0.,1.);' : '';
@@ -71,9 +72,10 @@ function patch(mat, { lm = false, mir = false, vl = false } = {}) {
         r+=texture2D(mTex,u+vec2(0.,o.y),1.6).rgb*.17+texture2D(mTex,u-vec2(0.,o.y),1.6).rgb*.17+texture2D(mTex,u+vec2(o.x,0.),1.6).rgb*.08+texture2D(mTex,u-vec2(o.x,0.),1.6).rgb*.08;
         radiance=mix(min(r,vec3(12.))*1.9,radiance*1.5+vec3(.55,.5,.42),metalnessFactor*.72);
       }`;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;uniform sampler2D mTex;uniform mat4 mMat;uniform float mOn,mY;').replace('#include <lights_fragment_maps>', m);
+    if (wat) m = m.replace('float d=length(vWP-cameraPosition);', 'float d=length(vWP-cameraPosition);vec2 wp=vWP.xz;u+=vec2(sin(wp.x*2.1+wp.y*1.3+mT*1.1)+.6*sin(wp.y*4.7-mT*1.7+wp.x),cos(wp.y*2.3-wp.x*1.1+mT*.9)+.6*cos(wp.x*5.1+mT*1.4))*.022/(1.+d*.12);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;uniform sampler2D mTex;uniform mat4 mMat;uniform float mOn,mY,mT;').replace('#include <lights_fragment_maps>', m);
   };
-  mat.customProgramCacheKey = () => 'hm' + lm + mir + vl; return mat;
+  mat.customProgramCacheKey = () => 'hm' + lm + mir + vl + wat; return mat;
 }
 const std = o => new THREE.MeshStandardMaterial(o);
 
@@ -106,12 +108,12 @@ async function build() {
   });
   scene.add(office); office.add(g.scene);
   for (const n of ['hatch_L', 'hatch_R', 'tablet', 'lift']) { const p = new THREE.Group(); p.add(G[n]); (n === 'tablet' || n === 'lift' ? scene : office).add(p); G[n] = p; }
-  tower = makeTower({ scene, T, M, lit, patch, std, led, LM_MAX, kit: await kitP, boss: await bossP, loadGlb, tex, arcTex: [T.sky, T.far, T.mid, T.near] });
+  tower = makeTower({ scene, T, M, lit, patch, std, led, LM_MAX, kit: await kitP, boss: await bossP, loadGlb, tex, SND, arcTex: [T.sky, T.far, T.mid, T.near] });
   // city outside: three cut-out layers that slide against each other as you walk
   const arc = (t, R, h0, h1, A, k) => { for (const back of [0, 1]) { const s = 48, W = back ? Math.PI - A : A, pos = [], uv = [], ix = []; for (const [z, v] of [[h0, 0], [h1, 1]]) for (let i = 0; i <= s; i++) { const a = (back ? Math.PI : 0) - W + 2 * W * i / s; pos.push(20 + R * Math.sin(a), z, -(8 - R * Math.cos(a))); uv.push(back ? i / s : 1 - i / s, v); }
     for (let i = 0; i < s; i++) ix.push(i, i + 1, i + s + 1, i + 1, i + s + 2, i + s + 1); const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); b.setIndex(ix);
     const m = new THREE.Mesh(b, new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(k, k, k), side: THREE.DoubleSide, transparent: h1 < 200, alphaTest: h1 < 200 ? .02 : 0, depthWrite: h1 > 200 })); m.renderOrder = -R; scene.add(m); } };
-  arc(T.sky, 420, -160, 330, 1.75, 1.15); arc(T.far, 300, -75, 150, 1.35, 2.3); arc(T.mid, 190, -58, 72, 1.35, 2.2); arc(T.near, 110, -40, 27, 1.35, 1.8);
+  arc(T.sky, 420, -190, 330, 1.75, 1.15); arc(T.far, 300, -95, 150, 1.35, 2.3); arc(T.mid, 190, -80, 72, 1.35, 2.2); arc(T.near, 110, -66, 27, 1.35, 1.8);
   // small patrol ships
   const sh = new THREE.Shape(); sh.moveTo(-2.6, 0); sh.lineTo(-1.6, .5); sh.lineTo(.6, .62); sh.lineTo(1.5, .3); sh.lineTo(2.9, .05); sh.lineTo(1.2, -.3); sh.lineTo(-1.8, -.35); sh.closePath();
   const hull = new THREE.ExtrudeGeometry(sh, { depth: .7, bevelEnabled: true, bevelSize: .25, bevelThickness: .4, bevelSegments: 1 }), wing = new THREE.Shape(); wing.moveTo(.6, 0); wing.lineTo(-1.6, 2.4); wing.lineTo(-2.2, 2.3); wing.lineTo(-1.5, 0); wing.lineTo(-2.2, -2.3); wing.lineTo(-1.6, -2.4); wing.closePath();
@@ -143,7 +145,7 @@ function tapDesk() { if (!ready) return; S.dir = S.dir ? -S.dir : (S.t > LEN / 2
 
 
 // ---------- walking
-const me = { x: 20, y: 18.4, z: 0, yaw: 0, pitch: .06, sit: false, eye: 1.68, fl: TOP }, key = {}, joy = { x: 0, y: 0 };
+const me = { vx: 0, vy: 0, j: 0, vj: 0, run: false, x: 20, y: 18.4, z: 0, yaw: 0, pitch: .06, sit: false, eye: 1.68, fl: TOP }, key = {}, joy = { x: 0, y: 0 };
 const inR = (x, y, a, b, c, d) => x > a && x < c && y > b && y < d;
 const inOffice = () => me.fl === TOP && inR(me.x, me.y, 4, -1, 36, 20.02);
 const platform = (x, y) => { const d = Math.max(10 - x, x - 30, y - 6.4); return d <= 0 ? .9 : Math.max(0, .9 - .18 * Math.ceil(d / .36)); };
@@ -162,7 +164,7 @@ function stairZ(x, y, z) {
   if (x < 16.42 || x > 23.6 || y > 27.62) return null; const c = [];
   if (x > 18.32 && Math.abs(y - 25.21) < .2 || inR(x, y, 18.3, 26.35, 21.38, 26.71)) return null;
   if (y < 25.2 || x <= 18.3) for (const f of FLOORS) c.push(f.z);
-  if (x <= 18.3 && y >= 25.2) c.push(B0 + 4); if (x < 18.32 && Math.abs(y - 25.21) < .2 && Math.abs(z - B0 - 4) < .5) return null;
+  for (const f of FLOORS) if (f.h === 8) { if (x <= 18.3 && y >= 25.2) c.push(f.z + 4); if (x < 18.32 && Math.abs(y - 25.21) < .2 && Math.abs(z - f.z - 4) < .5) return null; } // tall floors have a landing halfway
   if (y > 25.2) for (let b = B0; b < 0; b += 4) { if (x > 21.38) c.push(b + 2); else if (x > 18.3) c.push(y < 26.53 ? b + 2 * (x - 18.3) / 3.08 : b + 2 + 2 * (21.38 - x) / 3.08); }
   let r = null; for (const v of c) if (Math.abs(v - z) < .5 && (r === null || Math.abs(v - z) < Math.abs(r - z))) r = v; return r;
 }
@@ -196,14 +198,19 @@ function move(dt) {
   if (me.dive) return; if (me.step > 0) { const d = Math.min(me.step, dt * 2.2); me.step -= d; if (ground(me.x, me.y + d, me.z) !== null) me.y += d; }
   let f = (key.KeyW || key.ArrowUp ? 1 : 0) - (key.KeyS || key.ArrowDown ? 1 : 0) - joy.y, r = (key.KeyD || key.ArrowRight ? 1 : 0) - (key.KeyA || key.ArrowLeft ? 1 : 0) + joy.x; const l = Math.hypot(f, r);
   if (me.faceDoor) { const d = Math.atan2(Math.sin(-me.yaw), Math.cos(me.yaw)); me.yaw += d * Math.min(1, dt * 4); if (Math.abs(d) < .03 || l > .08) me.faceDoor = 0; }
-  if (l > .08 && !busy) { if (me.sit) stand();
-    if (l > 1) { f /= l; r /= l; } const v = (key.ShiftLeft ? 6 : 3.4) * dt, s = Math.sin(me.yaw), c = Math.cos(me.yaw), dx = (s * f - c * r) * v, dy = -(c * f + s * r) * v, ox = me.x, oy = me.y; // yaw 0 looks at the window
+  // speed follows how far the stick is pushed; all the way out, the Run button or Shift runs. Starts and stops are smooth.
+  const on = l > .08 && !busy, m = Math.min(1, l), fast = on && (key.ShiftLeft || key.ShiftRight || me.run || joy.full), sp = on ? (fast ? 6.2 : 1.1 + 2.3 * m) : 0; me.fast = fast && sp > 0;
+  { const s = Math.sin(me.yaw), c = Math.cos(me.yaw), k = Math.min(1, dt * (on ? 11 : 14)), F = on ? f / l : 0, K = on ? r / l : 0; me.vx += ((s * F - c * K) * sp - me.vx) * k; me.vy += (-(c * F + s * K) * sp - me.vy) * k; } // yaw 0 looks at the window
+  if (me.j > 0 || me.vj > 0) { me.vj -= 13 * dt; me.j = Math.max(0, me.j + me.vj * dt); if (!me.j) { me.vj = 0; SND.play('step', tower.soft(me) ? .2 : .5, .8); } }
+  const speed = Math.hypot(me.vx, me.vy); if (on && me.sit) stand();
+  if (speed > .05 && !busy && !me.sit) { const v = speed * dt, dx = me.vx * dt, dy = me.vy * dt, ox = me.x, oy = me.y;
     let n = Math.max(1, Math.ceil(v / .12)); while (n--) { const k = Math.max(1, Math.ceil(v / .12)), a = dx / k, b = dy / k; for (const [p, q] of [[a, b], [a, 0], [0, b]]) { if (!p && !q) continue; const g = ground(me.x + p, me.y + q, me.gz ?? me.z); if (g !== null) { me.x += p; me.y += q; me.gz = g; break; } } }
-    me.fl = tower.at(me.gz ?? me.z); ui(); walked += Math.hypot(me.x - ox, me.y - oy); if (walked > .82) { walked = 0; SND.play('step', tower.soft(me) ? .1 : .34, .92 + Math.random() * .16); }
+    me.fl = tower.at(me.gz ?? me.z); ui(); walked += Math.hypot(me.x - ox, me.y - oy); if (walked > (me.fast ? 1.35 : .82)) { walked = 0; if (!me.j) SND.play('step', tower.soft(me) ? .1 : .34, .92 + Math.random() * .16); } me.bob = (me.bob ?? 0) + v;
     atScreen(dt, dy < -v * .35); } else atScreen(dt, false);
   if (!me.sit && inOffice() && hatchBusy() && inR(me.x, me.y, 17.1, 9.85, 22.9, 13.15)) me.y += (me.y > 11.5 ? 1 : -1) * dt * 3.5; // step off before it opens
   const g = ground(me.x, me.y, me.z); me.gz = g ?? me.gz ?? me.z; if (me.sit) me.gz = .9; me.z += (me.gz - me.z) * Math.min(1, dt * 11);
 }
+function jump() { if (busy || me.dive) return; if (me.sit) return stand(); if (me.j > 0 || me.vj > 0) return; me.vj = 4.7; me.j = .001; SND.play('step', .25, 1.35); }
 // walk into a game screen: it ripples, you pass through, and the game opens
 let push = 0, walked = 0; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 function atScreen(dt, toward) { const p = tower.floor[me.fl]?.portals.find(p => Math.abs(me.x - p.x) < 1.75 && me.y < p.y + 1.15); $('enter').hidden = !p || busy; if (p && $('enter').dataset.id !== p.id) { $('enter').dataset.id = p.id; $('enter').textContent = 'Enter ' + p.n; }
@@ -218,12 +225,19 @@ const ray = new THREE.Raycaster(), desk = new THREE.Box3(new THREE.Vector3(14, .
 function tapAt(px, py) { if (me.fl < VAULT && !$('enter').hidden && Math.cos(me.yaw) > .5 && py < H * .8) { const p = tower.portal(me.fl, $('enter').dataset.id); if (p && me.y < p.y + 1.15) { dive(p); return true; } } if (!inOffice()) return false; ray.setFromCamera(new THREE.Vector2(px / W * 2 - 1, 1 - py / H * 2), cam); if (ray.ray.intersectsBox(desk)) { tapDesk(); return true; } return false; }
 // the page can be turned on its side: screen points become picture points
 const pt = e => rot ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
-const ptr = new Map(); canvas.addEventListener('pointerdown', e => { const [x, y] = pt(e); ptr.set(e.pointerId, { x, y, m: 0, t: e.timeStamp }); try { canvas.setPointerCapture(e.pointerId); } catch { } });
-canvas.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; const [ex, ey] = pt(e), dx = ex - p.x, dy = ey - p.y; p.m += Math.abs(dx) + Math.abs(dy); p.x = ex; p.y = ey; if (p.m > 6) { const k = touch ? .0052 : .0036; me.yaw += dx * k; me.pitch = clamp(me.pitch + dy * k, -1.2, 1.2); } });
-const up = e => { const p = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (p && e.type === 'pointerup' && p.m < 12 && e.timeStamp - p.t < 600) tapAt(...pt(e)); }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-const js = $('joy'), nub = $('nub'); let jid = null; const jm = e => { const b = js.getBoundingClientRect(), R = b.width / 2; let x = (e.clientX - b.left - R) / (R * .7), y = (e.clientY - b.top - R) / (R * .7); if (rot) [x, y] = [y, -x]; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } joy.x = x; joy.y = y; nub.style.transform = `translate(${x * R * .55}px,${y * R * .55}px)`; };
-js.addEventListener('pointerdown', e => { jid = e.pointerId; try { js.setPointerCapture(jid); } catch { } jm(e); }); js.addEventListener('pointermove', e => { if (e.pointerId === jid) jm(e); }); const je = e => { if (e.pointerId === jid) { jid = null; joy.x = joy.y = 0; nub.style.transform = ''; } }; js.addEventListener('pointerup', je); js.addEventListener('pointercancel', je);
-addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; key[e.code] = 1; if (e.code === 'Escape') panel(false); if (e.code === 'Enter' && !$('enter').hidden) $('enter').click(); if ((e.code === 'KeyE' || e.code === 'Space') && inOffice()) { e.preventDefault(); if (!e.repeat) tapDesk(); } if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', e => key[e.code] = 0); addEventListener('blur', () => { for (const k in key) key[k] = 0; });
+const js = $('joy'), nub = $('nub'), ptr = new Map(); let sid = null, sx = 0, sy = 0; const SR = 58;
+const stickTo = (x, y) => { js.style.left = x - 62 + 'px'; js.style.top = y - 62 + 'px'; js.style.bottom = 'auto'; }, stickHome = () => { sid = null; joy.x = joy.y = 0; joy.full = false; js.classList.remove('live', 'run'); js.style.left = js.style.top = js.style.bottom = ''; nub.style.transform = ''; };
+canvas.addEventListener('pointerdown', e => { const [x, y] = pt(e), stick = e.pointerType === 'touch' && sid === null && x < W * .46 && y > H * .22; ptr.set(e.pointerId, { x, y, m: 0, t: e.timeStamp, stick }); try { canvas.setPointerCapture(e.pointerId); } catch { } if (stick) { sid = e.pointerId; sx = x; sy = y; js.hidden = false; js.classList.add('live'); stickTo(x, y); } });
+canvas.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; const [ex, ey] = pt(e), dx = ex - p.x, dy = ey - p.y; p.m += Math.abs(dx) + Math.abs(dy); p.x = ex; p.y = ey;
+  if (p.stick) { let a = ex - sx, b = ey - sy; const l = Math.hypot(a, b); if (l > SR * 1.5) { sx += a * (1 - SR * 1.5 / l); sy += b * (1 - SR * 1.5 / l); stickTo(sx, sy); a = ex - sx; b = ey - sy; } const q = Math.hypot(a, b), k = q < 7 ? 0 : Math.min(1, (q - 7) / (SR - 12)) / q; joy.x = a * k; joy.y = b * k; joy.full = q > SR * 1.28; js.classList.toggle('run', joy.full || me.run); const c = Math.min(1, q / SR) / (q || 1) * 44; nub.style.transform = `translate(${a * c}px,${b * c}px)`; return; }
+  if (p.m > 6) { const k = (e.pointerType === 'touch' ? .0058 : .0036) * (1 + Math.min(1, Math.hypot(dx, dy) / 40) * .5); me.yaw += dx * k; me.pitch = clamp(me.pitch + dy * k * .85, -1.2, 1.2); me.faceDoor = 0; } });
+const up = e => { const p = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (p?.stick) stickHome(); if (p && e.type === 'pointerup' && p.m < 12 && e.timeStamp - p.t < 600) tapAt(...pt(e)); }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+$('jump').addEventListener('pointerdown', e => { e.preventDefault(); jump(); navigator.vibrate?.(12); }); $('jump').addEventListener('click', e => { if (!e.detail) jump(); });
+const runBtn = v => { me.run = v; $('run').setAttribute('aria-pressed', v); }; $('run').addEventListener('pointerdown', e => { e.preventDefault(); runBtn(!me.run); navigator.vibrate?.(12); }); $('run').addEventListener('click', e => { if (!e.detail) runBtn(!me.run); });
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement), fsUi = () => { $('full').textContent = fsOn() ? 'Exit full screen' : 'Full screen'; $('full').hidden = !fsOn() && matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches; };
+$('full').onclick = async () => { const d = document, r = d.documentElement; try { if (fsOn()) await (d.exitFullscreen ?? d.webkitExitFullscreen).call(d); else { const f = r.requestFullscreen ?? r.webkitRequestFullscreen; if (!f) throw 0; await f.call(r, { navigationUI: 'hide' }); } } catch { hint('This browser keeps its bars. Use its menu, choose Add to Home Screen, and open the tower from there: it runs full screen.', 9000); } fsUi(); };
+for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { fsUi(); setTimeout(size, 250); });
+addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; key[e.code] = 1; if (e.code === 'Escape') panel(false); if (e.code === 'Enter' && !$('enter').hidden) $('enter').click(); if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jump(); } if (e.code === 'KeyE' && inOffice() && !e.repeat) tapDesk(); if (e.code === 'KeyF' && !e.repeat) $('full').click(); if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', e => key[e.code] = 0); addEventListener('blur', () => { for (const k in key) key[k] = 0; });
 $('enter').onclick = () => { const p = tower.portal(me.fl, $('enter').dataset.id); if (p) dive(p); };
 $('snd').onclick = () => { $('snd').textContent = SND.toggle() ? 'Sound is on' : 'Sound is off'; }; $('snd').textContent = SND.on ? 'Sound is on' : 'Sound is off';
 addEventListener('click', e => { if (e.target.closest('button')) SND.play('click', .35); });
@@ -239,15 +253,16 @@ let ht; function hint(t, ms) { $('hint').textContent = t; $('hint').classList.ad
 // ---------- drawing, with automatic quality so phones stay smooth
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); composer.addPass(new RenderPass(scene, cam)); const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .16, .45, 1.6); composer.addPass(bloom); composer.addPass(new OutputPass());
 let q = touch ? 1 : 2; const Q = [[1, .35, false], [1.5, .5, true], [2, .75, true]];
-function size() { orient(); const w = W, h = H, [pr, mr, bl] = Q[q], p = Math.min(devicePixelRatio || 1, pr); renderer.setPixelRatio(p); renderer.setSize(w, h, false); composer.setPixelRatio(p); composer.setSize(w, h); bloom.enabled = bl; mirror.rt.setSize(Math.round(w * p * mr), Math.round(h * p * mr)); cam.aspect = w / h; cam.fov = w < h ? 82 : h < 520 ? 60 : 66; cam.updateProjectionMatrix(); }
+function size() { orient(); const w = W, h = H, [pr, mr, bl] = Q[q], p = Math.min(devicePixelRatio || 1, pr); renderer.setPixelRatio(p); renderer.setSize(w, h, false); composer.setPixelRatio(p); composer.setSize(w, h); bloom.enabled = bl; mirror.rt.setSize(Math.round(w * p * mr), Math.round(h * p * mr)); cam.aspect = w / h; cam.fov = fov0 = w < h ? 82 : h < 520 ? 60 : 66; cam.updateProjectionMatrix(); }
 addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 200));
-let ready = false, last = 0, acc = 0, fr = 0;
+let fov0 = 66; let ready = false, last = 0, acc = 0, fr = 0;
 function frame(now) {
   const raw = (now - last) / 1000, dt = clamp(raw, 0, .05); last = now;
   if (S.dir) { S.t += S.dir * dt; if (S.t >= LEN || S.t <= 0) { S.t = clamp(S.t, 0, LEN); const u = S.dir > 0; S.dir = 0; hint(u ? 'Tap the desk again to send it back down' : 'Tap the desk to raise the tablet', 5000); } }
   S.up += ((S.t > 0 || S.dir ? 1 : 0) - S.up) * Math.min(1, dt * 2.2); // you rise from the chair to watch the floor open
-  S.lit += ((S.t > 0 || S.dir ? 1 : 0) - S.lit) * Math.min(1, dt * 3); screenMat.emissiveIntensity = 1.5 + .12 * Math.sin(now / 700) * (1 - S.lit) + 2.2 * S.lit; move(dt); pose(); mirror.y.value = FLOORS[me.fl].z; office.visible = me.fl === TOP && me.y < 24.2 || me.fl === VAULT && S.t > .9; tower.update(me, dt, S.t > .9 && inOffice());
-  const sh = S.shake * .006 * (matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1); cam.position.set(me.x + Math.sin(now * .071) * sh, me.z + (me.sit ? 1.32 + .56 * S.up : me.eye) + Math.sin(now * .093) * sh, -(me.y + (me.sit ? .5 * S.up : 0))); cam.rotation.set(me.pitch - (me.sit ? .12 * S.up : 0), me.yaw + 0, 0);
+  clock.value = now / 1000 % 628; S.lit += ((S.t > 0 || S.dir ? 1 : 0) - S.lit) * Math.min(1, dt * 3); screenMat.emissiveIntensity = 1.5 + .12 * Math.sin(now / 700) * (1 - S.lit) + 2.2 * S.lit; move(dt); pose(); mirror.y.value = FLOORS[me.fl].z; office.visible = me.fl === TOP && me.y < 24.2 || me.fl === VAULT && S.t > .9; tower.update(me, dt, S.t > .9 && inOffice());
+  const sh = S.shake * .006 * (matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1); cam.position.set(me.x + Math.sin(now * .071) * sh, me.z + me.j + (calm ? 0 : .022 * Math.abs(Math.sin((me.bob ?? 0) * 2.1)) * Math.min(1, Math.hypot(me.vx, me.vy) / 3)) + (me.sit ? 1.32 + .56 * S.up : me.eye) + Math.sin(now * .093) * sh, -(me.y + (me.sit ? .5 * S.up : 0))); cam.rotation.set(me.pitch - (me.sit ? .12 * S.up : 0), me.yaw + 0, 0);
+  { const fv = fov0 + (me.fast && !calm ? 6 : 0); if (Math.abs(cam.fov - fv) > .05) { cam.fov += (fv - cam.fov) * Math.min(1, dt * 6); cam.updateProjectionMatrix(); } }
   // yaw 0 faces the window (+z in three)
   cam.rotation.y += Math.PI; cam.updateMatrixWorld();
   for (const s of ships) { const u = s.userData, a = ((u.o + now / 1000 * u.v) % 2.4 + 2.4) % 2.4 - 1.2; s.position.set(20 + u.R * Math.sin(a), u.h + Math.sin(now / 1900 + u.o * 9) * .5, -(8 - u.R * Math.cos(a))); s.rotation.y = -Math.atan2(u.R * Math.sin(a), u.R * Math.cos(a)) * -1 + (u.v < 0 ? Math.PI : 0); }
@@ -255,6 +270,6 @@ function frame(now) {
   renderMirror(); composer.render();
   if (ready && raw < .5) { acc += raw; fr++; if (fr >= 50) { const f = fr / acc; acc = fr = 0; if (f < 27 && q > 0 && !window.__lock) { q--; size(); } } }
 }
-build().then(async () => { const id = new URLSearchParams(location.search).get('from'), g = GAMES[id]; tower.onDoor = t => SND.play('door', t === 'lift' ? .5 : .75, t === 'main' ? .85 : 1); await Promise.all([0, 1, 2].map(i => tower.need(i).then(step))); size(); if (!emerge(id)) { place(0, 20, 2.2, Math.PI); } pose(); ready = true; last = performance.now(); renderer.setAnimationLoop(frame); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 900); hint(touch ? 'Walk with the left stick. Drag to look around. The lifts are straight ahead.' : 'Walk with W A S D. Drag to look around. The lifts are straight ahead.', 9000); if (!touch) $('joy').hidden = true; tower.rest(); })
+build().then(async () => { const id = new URLSearchParams(location.search).get('from'), g = GAMES[id]; tower.onDoor = t => SND.play('door', t === 'lift' ? .5 : .75, t === 'main' ? .85 : 1); total += 1; await Promise.all([0, ...(g ? [FLOORS.findIndex(f => f.g === g.f)] : [])].map(i => tower.need(i).then(step))); size(); if (!emerge(id)) { place(0, 20, 2.2, Math.PI); } pose(); ready = true; last = performance.now(); renderer.setAnimationLoop(frame); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 900); hint(touch ? 'Left thumb walks, push further to run. Right thumb looks around. The lifts are straight ahead.' : 'W A S D walks, Shift runs, Space jumps, F is full screen. Drag to look around.', 9000); if (!touch) $('joy').hidden = $('jump').hidden = $('run').hidden = true; fsUi(); tower.rest(); })
   .catch(e => { console.error(e); $('msg').textContent = 'The tower could not load. Close this page and open it again.'; });
-window.office = { dive, emerge, SND, TOP, VAULT, get busy() { return busy; }, step(dt) { key.KeyW = 1; move(dt); key.KeyW = 0; }, get tower() { return tower; }, ground, travel, place, FLOORS, me, S, go, tapDesk, tapAt, free, floorAt, cam, scene, renderer, G, get q() { return q; } };
+window.office = { jump, joy, dive, emerge, SND, TOP, VAULT, get busy() { return busy; }, step(dt) { key.KeyW = 1; move(dt); key.KeyW = 0; }, get tower() { return tower; }, ground, travel, place, FLOORS, me, S, go, tapDesk, tapAt, free, floorAt, cam, scene, renderer, G, get q() { return q; } };

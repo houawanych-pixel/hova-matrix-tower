@@ -4,7 +4,7 @@ from build2 import oct_
 import build2
 TJ=json.load(open(os.path.join(HERE if 'HERE' in globals() else os.path.dirname(os.path.abspath(__file__)),'data','tower.json'))) if 0 else __import__('json').load(open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'data','tower.json')))
 WALL={'lobby':'marble_wall','road':'marble_wall','core':'marble_black','work':'walnut','room':'walnut','svc':'marble_black','dark':'glass_black','vault':'concrete','boss':'walnut'}
-FLOOR={'GRAND LOBBY':'marble_white','LIFT LOBBY':'marble_white','LIFT A':'marble_black','LIFT B':'marble_black','STAIRS':'marble_black','HALLWAY':'marble_white','REAR HALLWAY':'marble_white','LINK':'marble_white','WORK FLOOR':'marble_white','SHOWCASE HALL':'marble_black','MEETING':'marble_black','TROPHY ROOM':'marble_black','WC':'marble_white','KITCHEN':'marble_white','CAFE':'marble_white','SNACK BAR':'marble_white','SCREENING':'carpet','ARCADE':'carpet','SOUND':'carpet','PRIVATE ROOM':'carpet','SERVERS':'concrete','DELIVERIES':'concrete','STORE':'concrete','MOCAP':'concrete','PHOTO STUDIO':'concrete','HIDDEN VAULT':'marble_black','VAULT':'marble_black','BAY 1':'marble_black','BAY 2':'marble_black','BAY 3':'marble_black','BAY 4':'marble_black','SHOP':'marble_white'}
+FLOOR={'POOL':'slate','SPA':'slate','CHEF KITCHEN':'marble_black','THEATER':'carpet','PANTRY':'marble_white','GOLF':'carpet','MUSEUM HALL':'marble_white','TREASURE ROOM':'marble_black','GEM ROOM':'carpet','WORKSHOP':'concrete','ARCHIVE':'marble_black','GRAND LOBBY':'marble_white','LIFT LOBBY':'marble_white','LIFT A':'marble_black','LIFT B':'marble_black','STAIRS':'marble_black','HALLWAY':'marble_white','REAR HALLWAY':'marble_white','LINK':'marble_white','WORK FLOOR':'marble_white','SHOWCASE HALL':'marble_black','MEETING':'marble_black','TROPHY ROOM':'marble_black','WC':'marble_white','KITCHEN':'marble_white','CAFE':'marble_white','SNACK BAR':'marble_white','SCREENING':'carpet','ARCADE':'carpet','SOUND':'carpet','PRIVATE ROOM':'carpet','SERVERS':'concrete','DELIVERIES':'concrete','STORE':'concrete','MOCAP':'concrete','PHOTO STUDIO':'concrete','HIDDEN VAULT':'marble_black','VAULT':'marble_black','BAY 1':'marble_black','BAY 2':'marble_black','BAY 3':'marble_black','BAY 4':'marble_black','SHOP':'marble_white'}
 def clad(p,r,top):
     fr=FR((r['u'][0],r['u'][1],0),(0,0,1),(r['n'][0],r['n'][1],0),(r['o'][0],r['o'][1],0)); L=r['L']; k=r['kind']; m=WALL.get(k,'walnut')
     if r['room']=='STORE' or r['room'] in('DELIVERIES','PHOTO STUDIO','MOCAP'): m='plaster'
@@ -12,6 +12,7 @@ def clad(p,r,top):
     if r['room'] in('LIFT A','LIFT B'): m='walnut'
     if r['room']=='SERVERS': m='marble_black'
     if r['room'] in('SHOWCASE HALL',): m='marble_black'
+    m={'SPA':'cedar','POOL':'marble_wall','THEATER':'glass_black','GOLF':'glass_black','PANTRY':'plaster','CHEF KITCHEN':'marble_wall','MUSEUM HALL':'marble_wall','TREASURE ROOM':'marble_black','GEM ROOM':'marble_black','ARCHIVE':'marble_black','WORKSHOP':'plaster'}.get(r['room'],m)
     o=[(0,0)]
     for a,b,h,t in r['ops']:
         a=max(a,0);b=min(b,L); o+=[(a,0),(a,h),(b,h),(b,0)]
@@ -131,6 +132,13 @@ def level(P,k):
         rail(st,(18.3,25.17),(23.85,25.17)); 
         if not T['up']: rail(st,(18.3,25.2),(18.3,26.5))
         st.ext([[(18.3,25.2),(23.85,25.2),(23.85,27.85),(18.3,27.85)],[(18.34,25.24),(18.34,27.81),(23.81,27.81),(23.81,25.24)]],-.34,-.04,'marble_black')
+    if k=='club':                                          # the big pool: slate edge, mosaic basin, steps, light line, water
+        g=P('pool'); g.exts(TJ['cope'],0,.02,'marble_wall',bevel=.006,cap0=False); R_=TJ['pool'][0][0]; import shapely.geometry as sg; pg=sg.Polygon(R_); ins=lambda e:list(pg.buffer(-e).exterior.coords)[:-1]
+        g.ext([pg.buffer(.05).exterior.coords[:-1],R_[::-1]],-1.5,-.04,'mosaic',cap0=False,cap1=False); g.ext([R_],-1.55,-1.5,'mosaic',cap0=False); g.ext([pg.buffer(.03).exterior.coords[:-1],ins(.0)[::-1]],-.16,-.10,'led_blue',cap0=False,cap1=False) if 0 else g.ext([R_,ins(.03)[::-1]],-.17,-.13,'led_blue')
+        for i in range(5): st_=pg.intersection(sg.box(19.0+i*.45,4,23,12)); q=list(st_.exterior.coords)[:-1]; g.ext([q],-1.5,-1.25+i*.24,'mosaic',cap0=False); e=19.0+i*.45; g.ext(rect(e,5.2,e+.05,10.8),-1.25+i*.24,-1.245+i*.24,'gold',cap0=False)
+        for y in(6.6,9.4): tube_(g,[(22.35,y,0),(22.35,y,.85),(22.0,y,.95),(20.9,y,.45),(20.3,y,-.7)],.024,'gold',8)
+        for x in(6,11.0,15.5): g.ext([ng(x,0,.14,12)],-1.0+.0,-.99,'led_blue') if 0 else None
+        w=P('water'); w.ext([R_],-.03,-.02,'water',cap0=False)
     if k=='vault':
         g=P('ring'); g.ext([oct_(20,11.5,2.62,1.42,.2)[0],oct_(20,11.5,2.42,1.22,.17)[0][::-1]],-.0,.04,'led_blue',cap0=False); g.ext([oct_(20,11.5,3.0,1.8,.3)[0],oct_(20,11.5,2.62,1.42,.2)[0][::-1]],-.0,.07,'gold',bevel=.012,cap0=False)
         for a in(-1,1):

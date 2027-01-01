@@ -17,8 +17,13 @@ for r in T['rooms']:
             R.area('l',(x,y,T['top']-.16),1.2,1.2,W*D/(nx*ny)*LW(T,k,r),(1,.82,.60))
 if T['void']: R.area('void',(20,8,T['top']+.2),6,6,260 if k=='lobby' else 120,(1,.85,.68))
 if k=='vault': R.area('hv',(20,11.5,3.2),4,2,70,(.3,.6,1)); 
+if k=='club':
+    for x in(6.5,10.5,14.5,18.5): R.area('pw',(x,8,-.2),1.5,5,38,(.35,.75,1))
+if k=='museum':
+    for x,y in((20,8),(36,8),(4,8)): R.area('sp',(x,y,7.3),1.4,1.4,150,(1,.80,.5))
+if 'water' in O: O['water'].hide_render=True
 R.world((.10,.18,.42),.30)
-LM={'HM_marble_floor','HM_marble_wall','HM_marble_black','HM_walnut','HM_parquet','HM_carpet','HM_plaster','HM_concrete'}
+LM={'HM_marble_floor','HM_marble_wall','HM_marble_black','HM_walnut','HM_parquet','HM_carpet','HM_plaster','HM_concrete','HM_cedar','HM_slate','HM_mosaic'}
 import bmesh
 def split(o,pred,name):
     me2=o.data.copy(); o2=bpy.data.objects.new(name,me2); col.objects.link(o2)
@@ -29,8 +34,8 @@ def join(obs,name):
     obs=[o for o in obs if len(o.data.polygons)]; bpy.ops.object.select_all(action='DESELECT')
     for o in obs: o.select_set(True)
     bpy.context.view_layer.objects.active=obs[0]; bpy.ops.object.join(); obs[0].name=name; return obs[0]
-cap=O.pop('cap',None); lit=[];dark=[]
-DEN={'shell':.35,'ceil':.55,'clad':.9,'floors':1.15,'stair':.8,'pillars':.8}
+cap=O.pop('cap',None); wat=O.pop('water',None); lit=[];dark=[]
+DEN={'pool':.8,'shell':.35,'ceil':.55,'clad':.9,'floors':1.15,'stair':.8,'pillars':.8}
 for n,o in O.items():
     d=split(o,lambda m:m not in LM,n+'_x'); lit.append(o); dark.append(d)
     if not len(o.data.polygons): continue
@@ -55,10 +60,10 @@ a=np.empty(RES*RES*4,'f4'); im.pixels.foreach_get(a); a=a.reshape(RES,RES,4)[...
 x=np.clip(b[::-1]/5,0,1); s=np.where(x<=.0031308,x*12.92,1.055*x**(1/2.4)-.055); Image.fromarray((np.clip(s+(np.random.default_rng(0).random(s.shape)-.5)/255,0,1)*255+.5).astype('uint8')).save(f'dist/assets/lm_{k}.webp',quality=88,method=6)
 print('covered',m.mean(),'median',np.median(b[m]))
 P2=[]
-for o in [A,X]+([cap] if cap else []):
+for o in [A,X]+([cap] if cap else [])+([wat] if wat else []):
     ms=[q.name for q in o.data.materials]; nm=o.name; q=o.copy(); q.data=o.data.copy(); col.objects.link(q); mi=[p.material_index for p in o.data.polygons]; q.data.materials.clear()
     for n in ms: q.data.materials.append(bpy.data.materials.get('E_'+n) or bpy.data.materials.new('E_'+n))
-    q.data.polygons.foreach_set('material_index',mi); q.name='T_'+{'ROOM':'room','TRIM':'trim'}.get(nm,'cap'); P2.append(q)
+    q.data.polygons.foreach_set('material_index',mi); q.name='T_'+{'ROOM':'room','TRIM':'trim','water':'water'}.get(nm,'cap'); P2.append(q)
 bpy.ops.object.select_all(action='DESELECT')
 for q in P2: q.select_set(True)
 bpy.ops.export_scene.gltf(filepath=f'out/t_{k}.glb',use_selection=True,export_apply=True,export_yup=True,export_animations=False); print(k,'done',flush=True)

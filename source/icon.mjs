@@ -1,0 +1,1 @@
+import { chromium } from 'playwright-core'; const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }); const p = await b.newPage({ viewport: { width: 512, height: 512 } }); await p.goto('file:///tmp/icon.html'); await p.screenshot({ path: '../dist/assets/icon.png' }); await b.close();

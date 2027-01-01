@@ -1,6 +1,6 @@
 import bpy,os
 HERE=os.path.dirname(os.path.abspath(__file__))
-SCALE=dict(marble_white=4.8,marble_wall=3.2,wall=3.2,marble_black=2.6,walnut=2.0,parquet=2.4,carpet=2.0)
+SCALE=dict(marble_white=4.8,marble_wall=3.2,wall=3.2,marble_black=2.6,walnut=2.0,parquet=2.4,carpet=2.0,cedar=1.5,slate=2.4,mosaic=1.28,turf=1.2)
 def mk(name,col=(1,1,1),r=.5,metal=0,tex=None,emit=None,es=0,alpha=1,normal=None,spec=.5,coat=0):
     m=bpy.data.materials.get('HM_'+name) or bpy.data.materials.new('HM_'+name); m.use_nodes=True; t=m.node_tree; t.nodes.clear()
     o=t.nodes.new('ShaderNodeOutputMaterial'); b=t.nodes.new('ShaderNodeBsdfPrincipled'); t.links.new(b.outputs[0],o.inputs[0]); b.location=(-300,0)
@@ -44,5 +44,7 @@ def tower_mats():
     M=all_mats()
     M.update(parquet=mk('parquet',tex='parquet.jpg',r=.28,coat=.3),carpet=mk('carpet',tex='carpet.jpg',r=.95),dark=mk('dark',(.022,.023,.027),.42),fabric=mk('fabric',(.16,.145,.13),.9),velvet=mk('velvet',(.20,.012,.03),.75),
      plant=mk('plant',(.030,.095,.028),.5),white=mk('white',(.72,.70,.67),.35),mirror=mk('mirror',(.75,.76,.78),.04,1),clear=mk('clear',(.8,.9,.95),.03,alpha=.14),cardboard=mk('cardboard',(.36,.24,.13),.85),
-     screens=mk('screens',(0,0,0),.15,emit='screens.jpg',es=1.7))
+     screens=mk('screens',(0,0,0),.15,emit='screens.jpg',es=1.7),
+     cedar=mk('cedar',tex='cedar.jpg',r=.5),slate=mk('slate',tex='slate.jpg',r=.3),mosaic=mk('mosaic',tex='mosaic.jpg',r=.2),turf=mk('turf',tex='turf.jpg',r=.95),golfpic=mk('golfpic',(0,0,0),.6,emit='golfpic.jpg',es=1.6),
+     video=mk('video',(0,0,0),.6,emit=(.35,.5,.9),es=1.2),water=mk('water',(.25,.75,.85),.03,alpha=.35),ruby=mk('ruby',(.55,.01,.03),.08),sapph=mk('sapph',(.02,.08,.6),.08),emer=mk('emer',(.01,.38,.12),.08),silver=mk('silver',(.62,.64,.68),.28,metal=1),glow=mk('glow',(.3,.9,1),.5,emit=(.12,.75,1),es=5))
     return M

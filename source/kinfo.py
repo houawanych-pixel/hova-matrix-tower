@@ -15,7 +15,7 @@ for nd in j['nodes']:
             a=p['attributes']; nn=acc(a['NORMAL']); c=acc(a['COLOR_0'])[:,:3].astype(float); c/=65535 if c.max()>255 else 255 if c.max()>1.01 else 1; up.append((c[nn[:,1]>.95]**2*1.6))
 R0=float(np.percentile(np.concatenate(up),70)); print('kit reference',R0)
 O={}
-for k in('lobby','show','game','vault','boss'):
+for k in('lobby','club','museum','show','game','vault','boss'):
     if not os.path.exists(f'out/t_{k}.npy'): print('missing',k); continue
     LM=np.load(f'out/t_{k}.npy'); N=LM.shape[0]; j,acc=load(f'out/t_{k}.glb'); rm=T[k]['rooms']; s=np.zeros((len(rm),4))
     for nd in j['nodes']:

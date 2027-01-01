@@ -292,3 +292,199 @@ def door_lift(p,k):                                       # one leaf, 0.6 m
     for s in(-1,1):
         f=FR((-1,0,0),(0,0,1),(0,s,0))
         for i in range(4): p.ext(rect(-.52+i*.13,.12,-.50+i*.13,1.97),.02,.026,'dark',f)
+
+# ---------- club floor, after the owner's photos ----------
+def pic(p,mat,cx,z0,w,h,y,cut=0):                        # a picture on a front face, corners cut like the golf screen
+    P=[(w/2,0),(w/2,h-cut),(w/2-cut,h),(-w/2+cut,h),(-w/2,h-cut),(-w/2,0)] if cut else [(w/2,0),(w/2,h),(-w/2,h),(-w/2,0)]
+    p.adduv([(cx+a,y,z0+b) for a,b in P],[tuple(range(len(P)))],[(.5-a/w,b/h) for a,b in P],mat,False)
+@piece
+def lounger(p,k):
+    prof=[(-.95,.34),(.10,.34),(.62,.60),(1.0,.86),(1.03,.80),(.66,.52),(.14,.27),(-.95,.27)]; fr=YZ(0); fr=FR((0,-1,0),(0,0,1),(1,0,0))
+    p.ext([prof],-.33,.33,'cedar',fr,bevel=.01,both=True); p.ext([[(-.93,.34),(.10,.34),(.62,.60),(.98,.85),(.94,.92),(.58,.68),(.06,.42),(-.93,.42)]],-.30,.30,'white',fr,bevel=.02,both=True)
+    for x in(-.28,.28):
+        for y in(-.45,.80): p.ext([[(x-.03,y-.03),(x+.03,y-.03),(x+.03,y+.03),(x-.03,y+.03)]],0,.28,'gold')
+    cush(p,0,-.82,.24,.10,.90,1.00,'fabric',.05); p.loft([[(.0+.27*x,.70+.16*y,z) for x,y in rr(1,1,.3)] for z in(.42,.50,.52)],'fabric')
+@piece
+def jacuzzi(p,k):                                         # raised slate deck, cedar front, eight-sided tub with seats
+    T=[ng(0,0,2.15,8,math.pi/8)]; W=oc(0,0,4.0,3.3,.5)[0]
+    p.ext([W,T[0][::-1]],0,.62,'cedar',cap1=False); p.ext([oc(0,0,4.06,3.36,.5)[0],T[0][::-1]],.62,.68,'slate',bevel=.012)
+    for a,b,z in((4.35,3.65,.22),(4.2,3.5,.44)): p.ext([oc(0,0,a+.25,b+.25,.6)[0],oc(0,0,4.0,3.3,.5)[0][::-1]],z-.22 if z<.3 else .22,z,'slate') if z<.3 else None
+    R=[(2.15,.66),(2.13,.60),(2.10,.18),(1.55,.16),(1.50,-.02),(1.0,-.02)]
+    p.loft([[(r*math.cos(math.pi/8+math.pi/4*i),r*math.sin(math.pi/8+math.pi/4*i),max(z,.02)) for i in range(8)][::-1] for r,z in R],'mosaic',caps=False,smooth=False); p.ext([ng(0,0,1.02,8,math.pi/8)],.0,.02,'mosaic')
+    p.ext([ng(0,0,2.14,8,math.pi/8)],.565,.57,'water',cap0=False); p.ext([ng(0,0,2.13,8,math.pi/8),ng(0,0,2.06,8,math.pi/8)],.50,.52,'glow'); p.ext([ng(0,0,2.26,8,math.pi/8),ng(0,0,2.15,8,math.pi/8)],.68,.70,'gold',bevel=.008)
+    for m in(-1,1): tube_(p,[(m*.45,-2.5,.68),(m*.45,-2.5,1.45),(m*.45,-2.2,1.55),(m*.45,-1.9,1.2),(m*.45,-1.8,.45)],.022,'gold',8)
+    for i,(x,y) in enumerate(((3.3,2.5),(-3.3,2.5),(3.3,-2.5),(-3.3,-2.5))): cush(p,x,y,.22,.15,.68,.84,'white',.05); cush(p,x,y,.20,.14,.84,.96,'fabric',.05)
+@piece
+def sauna(p,k):
+    for z0,z1,y0,y1 in((.0,.45,-.1,.5),(.45,.92,-.65,-.1)): 
+        for i in range(4): p.ext(rect(-1.6,y0+.02+i*(y1-y0)/4,1.6,y0+(i+1)*(y1-y0)/4-.01),z1-.05,z1,'cedar',bevel=.006)
+        for x in(-1.5,0,1.5): p.ext(rect(x-.04,y0+.05,x+.04,y1-.05),z0,z1-.05,'cedar')
+    p.ext(rect(-1.6,-.72,1.6,-.69),.92,1.9,'cedar'); cush(p,-1.1,-.38,.24,.18,.92,1.02,'white',.05)
+@piece
+def cinema(p,k):                                          # the big screen, red panels and speakers from the photo
+    pic(p,'video',0,1.5,10.4,5.0,.20); p.ext([[(-5.45,1.25),(5.45,1.25),(5.45,6.75),(-5.45,6.75)],[(-5.2,1.5),(-5.2,6.5),(5.2,6.5),(5.2,1.5)]],.02,.26,'dark',XZ(),bevel=.03); p.ext([rect(-5.56,1.14,5.56,6.86)[0],rect(-5.50,1.20,5.50,6.80)[0][::-1]],.02,.06,'led_blue',XZ())
+    p.ext(oc(0,.75,6.4,.75,.4),0,.34,'dark',bevel=.02); p.ext([oc(0,.75,6.42,.77,.4)[0],oc(0,.75,6.36,.71,.4)[0][::-1]],.30,.32,'led_warm')
+    for m in(-1,1):
+        p.ext(oc(m*6.5,3.6,.72,2.6,.12),.02,.12,'velvet',XZ(),bevel=.03); p.ext(oc(m*6.5,3.6,.80,2.68,.15),.01,.05,'gold',XZ())
+        for q in(1.6,3.2,4.8): p.ext(oc(m*q,.78,.56,.26,.06),.03,.07,'velvet',XZ(),bevel=.015)
+        p.ext(oc(m*5.95,.78,.26,.24,.05),.34,1.9,'dark',bevel=.02); turn(p,m*5.95,.78,[(.2,1.9),(.1,1.96)],'dark',16)
+@piece
+def recliner(p,k):                                        # wide black home-theater chair, pairs make a row
+    cush(p,0,.10,.30,.34,.20,.50,'leather',.08); cush(p,0,.56,.28,.16,.16,.42,'leather',.07); cush(p,0,-.32,.33,.13,.24,1.14,'leather',.10,tilt=-.16); cush(p,0,-.47,.24,.08,1.0,1.24,'leather',.07)
+    for m in(-1,1): cush(p,m*.43,.06,.11,.48,.06,.66,'leather',.06); turn(p,m*.43,.36,[(.055,.655),(.055,.675),(.042,.675),(.040,.60)],'silver',12)
+    p.ext(oc(0,.02,.5,.46,.06),0,.08,'dark'); p.ext(rect(-.30,.50,.30,.52),.05,.065,'led_blue')
+@piece
+def golfscreen(p,k):
+    pic(p,'golfpic',0,.10,8.4,5.0,.55,.55); p.ext([[(-5.4,0),(5.4,0),(5.4,6.6),(-5.4,6.6)],[(-4.2,.10),(-4.2,4.55),(-3.65,5.10),(3.65,5.10),(4.2,4.55),(4.2,.10)]],.02,.60,'dark',XZ())
+    for m in(-1,1):
+        for i in range(9): y=.6+i*.36; p.loft([[(m*(5.25+.07*math.cos(a*math.pi/4)),y+.18*math.sin(a*math.pi/4)+.0,z) for a in range(8)] for z in(.02,6.5)],'dark')
+@piece
+def teemat(p,k):
+    p.ext(rect(-2.8,-1.0,2.8,1.0),0,.035,'turf',bevel=.01); p.ext([rect(-2.9,-1.1,2.9,1.1)[0],rect(-2.8,-1.0,2.8,1.0)[0][::-1]],0,.045,'gold')
+    for x,y in((0,.3),(.9,-.5),(1.05,-.42),(.95,-.62),(1.12,-.6)): turn(p,x,y,[(.004,.036),(.017,.044),(.0215,.0575),(.017,.071),(.004,.079)],'white',8)
+    turn(p,-.05,.3,[(.006,.035),(.014,.06)],'velvet',6)
+def club(p,x,y,z,L,kind,s=1):                             # shaft, grip and a shaped head
+    tube_(p,[(x,y,z),(x,y-.05,z+L)],.007,'silver',5); tube_(p,[(x,y,z-.01),(x,y-.012,z+.26)],.013,'dark',6)
+    t=z+L
+    if kind: p.loft([[(x+s*(.01+.055*a*k_),y-.05+.045*b*k_,t+dz) for a,b in((-.3,-1),(1,-.9),(1.5,0),(1,.9),(-.3,1),(-.6,0))] for k_,dz in((.7,-.01),(1,.015),(.85,.04),(.4,.052))],'dark' if kind>1 else 'silver')
+    else: p.loft([[(x+s*a,y-.05+b,t+c) for a,b,c in((-.01,-.006,-.01),(.075,-.008,-.012),(.085,-.006,.045),(.0,-.004,.02))],[(x+s*a,y-.05+b,t+c) for a,b,c in((-.01,.010,-.01),(.075,.014,-.012),(.085,.004,.045),(.0,.004,.02))]],'silver',smooth=False)
+@piece
+def clubwall(p,k):                                        # slat wall with two full rows of clubs
+    p.ext(rect(-2.6,.25,2.6,2.75),.0,.05,'walnut',XZ()); p.ext([rect(-2.66,.19,2.66,2.81)[0],rect(-2.6,.25,2.6,2.75)[0][::-1]],0,.07,'gold',XZ())
+    for i in range(12): p.ext(rect(-2.58,.30+i*.2,2.58,.44+i*.2),.05,.062,'cedar',XZ())
+    for z0,y,L in((.35,.55,.92),(1.45,.28,.90)):
+        p.ext([[(-2.55,y-.16),(2.55,y-.16),(2.55,y+.02),(-2.55,y+.02)]],z0+L-.10,z0+L-.07,'dark',bevel=.006)
+        for i in range(30): club(p,-2.45+i*.169,y,z0,L,(0,0,0,1,0,2)[(i+int(z0*3))%6],1)
+    p.ext(rect(-2.6,2.72,2.6,2.75),.06,.12,'led_warm',XZ())
+@piece
+def golfbag(p,k):
+    p.loft([[(r*x,r*.85*y,z) for x,y in rr(1,1,.6)] for r,z in((.15,0),(.17,.05),(.155,.45),(.165,.80),(.185,.88))],'leather',caps=True); p.loft([[(.19*x,.16*y,z) for x,y in rr(1,1,.6)] for z in(.84,.90)],'velvet'); cush(p,0,.16,.11,.05,.18,.55,'velvet',.03)
+    for i,(x,y,q) in enumerate(((-.08,-.05,2),(0,-.08,1),(.08,-.04,2),(-.05,.05,0),(.05,.06,0),(.0,.0,1))): club(p,x,y,.55,.62+.05*(i%3),q,1 if i%2 else -1)
+@piece
+def putting(p,k):                                         # a little putting green to play on
+    q=[(2.3*math.cos(t)*(1+.18*math.cos(2*t+.6)),1.25*math.sin(t)*(1+.16*math.cos(3*t))) for t in np.linspace(0,2*math.pi,40,endpoint=False)]; s=lambda k_:[(x*k_,y*k_) for x,y in q]
+    p.ext([s(1.12)],0,.06,'turf',bevel=.02); p.ext([s(1.0)],.06,.085,'turf',bevel=.01); p.ext([ng(1.1,.1,.075,14),ng(1.1,.1,.058,14)],.085,.090,'white'); p.ext([ng(1.1,.1,.058,14)],.084,.087,'dark'); tube_(p,[(1.1,.1,.08),(1.1,.1,1.55)],.010,'white',6); p.ext([[(1.1,1.2),(1.1,1.53),(1.52,1.37)]],.095,.105,'velvet',FR((1,0,0),(0,0,1),(0,1,0)))
+    for x,y in((-1.2,-.1),(-1.0,.2),(-1.4,.25)): turn(p,x,y,[(.004,.086),(.0215,.1075),(.004,.129)],'white',8)
+@piece
+def chefrange(p,k):                                       # the long steel range with red knobs and its hood
+    p.ext(rect(-2.6,-.42,2.6,.36),.0,.10,'dark'); p.ext([[(-.42,.10),(.38,.10),(.38,.66),(.46,.74),(.46,.90),(-.42,.90)]],-2.6,2.6,'silver',YZ(),bevel=.008,both=True); p.ext(rect(-3.0,.90,3.0,3.3),-.44,-.42,'silver',FR((-1,0,0),(0,0,1),(0,1,0)))
+    for i in range(4): p.ext(oc(-1.95+i*1.3,.36,.56,.22,.03),.38,.395,'glass_black',XZ(),bevel=.005); tube_(p,[(-2.4+i*1.3,.47,.60),(-1.5+i*1.3,.47,.60)],.014,'silver',6)
+    for i in range(16): x=-2.42+i*.322; p.loft([[(x+r*math.cos(a*math.pi/5),y,.82+r*math.sin(a*math.pi/5)) for a in range(10)] for r,y in((.034,.455),(.030,.49),(.018,.497))],'ruby')
+    for i in range(7):
+        for y in(-.18,.16):
+            x=-2.25+i*.75; p.ext([ng(x,y,.10,12),ng(x,y,.06,12)],.90,.925,'dark')
+            for a in(0,math.pi/2): u=np.array((math.cos(a),math.sin(a))); v=np.array((-u[1],u[0])); p.ext([[tuple(np.array((x,y))+u*s*.17+v*t*.010) for s,t in((-1,-1),(1,-1),(1,1),(-1,1))]],.925,.945,'dark')
+    p.ext([[(-.44,2.55),(.62,2.55),(.62,2.75),(.10,3.45),(-.44,3.45)]],-2.9,2.9,'silver',YZ(),bevel=.015,both=True); p.ext(rect(-.35,-.3,.35,.5) if 0 else rect(-2.7,-.30,2.7,.50),2.535,2.55,'led_warm'); p.ext(rect(-.55,-.44,.55,.0),3.45,7.6,'silver',bevel=.01)
+    for x,y,r,h in((1.5,0,.24,.34),(-.75,.1,.17,.22)): turn(p,x,y,[(r,.945),(r,.945+h),(r*1.05,.95+h),(r*.98,.96+h),(r*.3,.985+h),(.03,.99+h),(.035,1.03+h),(.01,1.04+h)],'silver',20); [tube_(p,[(x+m*r,y-.05,.90+h),(x+m*(r+.06),y,.91+h),(x+m*r,y+.05,.90+h)],.010,'silver',5) for m in(-1,1)]
+    tube_(p,[(0,-.40,1.5),(0,-.20,1.5),(.35,-.10,1.5),(.35,-.10,1.42)],.018,'dark',6)
+@piece
+def chefisland(p,k):
+    p.ext(rect(-2.5,-.62,2.5,.62),0,.10,'dark'); p.ext(rect(-2.55,-.66,2.55,.66),.10,.88,'walnut'); p.ext(oc(0,0,2.72,.84,.04),.88,.94,'marble_wall',bevel=.012,both=True)
+    for s in(-1,1):
+        f=FR((-s,0,0),(0,0,1),(0,s,0))
+        for i in range(7): x=-2.5+i*.715; p.ext(frame(x+.02,.14,x+.695,.84,.03),.66,.668,'dark',f); p.ext(rect(x+.60,.55,x+.62,.78),.668,.69,'gold',f)
+    p.ext(oc(-.6,.1,.40,.24,.04),.935,.944,'silver'); tube_(p,[(-.6,-.24,.94),(-.6,-.24,1.34),(-.6,-.12,1.42),(-.6,.02,1.30)],.018,'gold',8)
+    for i,x in enumerate((.5,1.1,1.7)): turn(p,x,-.05,[(.05,.94),(.19,.985),(.20,1.0),(.05,.96)],'gold',18); [turn(p,x+.07*math.cos(a),-.05+.07*math.sin(a),[(.008,.965),(.045,1.0),(.045,1.03),(.01,1.07)],('ruby','emer','gold')[i],8) for a in(0,2.1,4.2)]
+    for x in(-1.8,-.6,.6,1.8):                            # glass teardrop lamps
+        tube_(p,[(x,0,3.3),(x,0,7.65)],.008,'dark',5); turn(p,x,0,[(.035,3.32),(.05,3.2),(.06,2.95),(.19,2.55),(.20,2.42),(.13,2.30)],'clear',16); turn(p,x,0,[(.012,2.95),(.035,2.72),(.035,2.55),(.01,2.48)],'led_warm',8); turn(p,x,0,[(.06,7.62),(.06,7.69)],'dark',12)
+    for x in(-1.9,-.95,0,.95,1.9): turn(p,x,1.22,[(.20,0),(.20,.02),(.03,.05),(.03,.62)],'gold',14); cush(p,x,1.22,.20,.19,.62,.70,'leather',.08); p.loft([[(x+a*.19,1.22+.17+b*.02+(z-.7)*.1,z) for a,b in((-1,-1),(0,0),(1,-1),(1,1),(0,2),(-1,1))] for z in(.72,.98)],'leather')
+@piece
+def coldroom(p,k):                                        # walk-in cooler and freezer fronts
+    p.ext(rect(-1.75,0,1.75,2.75),.0,.06,'silver',XZ())
+    for m in(-1,1): p.ext(rect(m*.86-.72,.06,m*.86+.72,2.35),.06,.14,'white',XZ(),bevel=.015); p.ext(rect(m*.86-.66,1.0,m*.86-.50,1.06) if m<0 else rect(m*.86+.50,1.0,m*.86+.66,1.06),.14,.22,'silver',XZ(),bevel=.01); [p.ext(rect(m*.86+(.70 if m<0 else -.74),z,m*.86+(.74 if m<0 else -.70),z+.16),.14,.17,'silver',XZ()) for z in(.4,1.9)]; p.ext(rect(m*.86-.14,2.47,m*.86+.14,2.58),.06,.08,'led_blue',XZ())
+@piece
+def larder(p,k):                                          # pantry shelves, full
+    for x in(-1.2,1.2): p.ext(rect(x-.02,-.26,x+.02,.24),0,2.5,'walnut')
+    c=['fabric','velvet','cardboard','white','gold','emer','ruby','walnut']
+    for j,z in enumerate((.10,.58,1.06,1.54,2.02,2.46)):
+        p.ext(rect(-1.2,-.26,1.2,.25),z,z+.03,'walnut'); p.ext(rect(-1.18,.235,1.18,.245),z-.006,z+.0,'led_warm')
+        if z>2.4: continue
+        for i in range(8):
+            x=-1.03+i*.295; m=c[(i*3+j*5)%8]; q=(i+j)%3
+            if q==0: turn(p,x,0,[(.085,z+.03),(.09,z+.05),(.09,z+.25),(.06,z+.28),(.06,z+.31),(.01,z+.315)],m,12)
+            elif q==1: p.ext(oc(x,0,.115,.13,.012),z+.03,z+.03+.20+.04*(i%3),m,bevel=.008)
+            else: [turn(p,x-.05+.1*a,.05-.1*b,[(.04,z+.03),(.042,z+.18),(.018,z+.24),(.018,z+.30)],m,8) for a in(0,1) for b in(0,1)]
+# ---------- the treasure museum ----------
+def plinth(p,w=.5,h=.95,d=None):
+    d=d or w; p.ext(oc(0,0,w+.06,d+.06,.1),0,.08,'gold'); p.ext(oc(0,0,w,d,.08),.08,h-.06,'marble_black'); p.ext(oc(0,0,w+.05,d+.05,.1),h-.06,h,'marble_wall',bevel=.015); p.ext([oc(0,0,w-.02,d-.02,.07)[0],oc(0,0,w-.06,d-.06,.06)[0][::-1]],h,h+.012,'led_warm'); p.ext(rect(-.16,.45,.16,.60),d,d+.012,'gold',XZ())
+def glass(p,w,d,z0,z1): p.ext(oc(0,0,w-.03,d-.03,.05),z0,z1,'clear',cap0=False); p.ext([oc(0,0,w-.02,d-.02,.05)[0],oc(0,0,w-.06,d-.06,.04)[0][::-1]],z1,z1+.03,'gold')
+def blade(p,z0,L,w,t,mat,cx=0,cy=0,curve=0,up=1):         # diamond-section blade, tapering to the point
+    rows=[]
+    for s in(0,.06,.5,.84,.95,1.0): q=w*(1 if s<.1 else 1-.18*s if s<.9 else (1.0-s)*6+.02 if s<1 else .01); x=cx+curve*s*s; z=z0+up*L*s; rows.append([(x-q,cy,z),(x-q*.25,cy+t*(1-s*.5),z),(x+q*.25,cy+t*(1-s*.5),z),(x+q,cy,z),(x+q*.25,cy-t*(1-s*.5),z),(x-q*.25,cy-t*(1-s*.5),z)])
+    p.loft(rows,mat,smooth=False)
+def hilt(p,z,s,gem,cx=0,cy=0,up=1):                       # guard with curled ends, wrapped grip, pommel stone
+    Z=lambda a:z+up*a*s
+    p.loft([[(cx+x*s,cy+y*s,Z(h)) for x,y in((-.03,-.03),(.03,-.03),(.045,0),(.03,.03),(-.03,.03),(-.045,0))] for h in(-.05,.0)],'gold',smooth=False)
+    for m in(-1,1): tube_(p,[(cx,cy,Z(-.03)),(cx+m*.10*s,cy,Z(-.03)),(cx+m*.19*s,cy,Z(.0)),(cx+m*.235*s,cy,Z(.055)),(cx+m*.215*s,cy,Z(.09))],.020*s,'gold',8)
+    for i in range(7): turn(p,cx,cy,[(.017*s,Z(-.05-i*.032)),(.024*s,Z(-.062-i*.032)),(.017*s,Z(-.082-i*.032))][::up*-1 if up>0 else 1],'leather' if i%2 else 'gold',8)
+    p.loft([[(cx+r*s*math.cos(a*math.pi/4),cy+r*s*math.sin(a*math.pi/4),Z(h)) for a in range(8)] for r,h in((.02,-.275),(.05,-.30),(.05,-.33),(.02,-.36))],gem,smooth=False)
+def exhibit(p,n):
+    if n in(0,1,2):                                       # golden swords standing point down
+        plinth(p); glass(p,.5,.5,.96,2.45); p.ext(ng(0,0,.16,8) and [ng(0,0,.16,8)],.96,1.06,'gold',bevel=.02); blade(p,2.02,1.02,(.045,.07,.055)[n],.014,('gold','silver','gold')[n],curve=(0,0,.16)[n],up=-1); hilt(p,2.02,1.0,('ruby','sapph','emer')[n],up=-1)
+        for i in range(5): p.ext([ng(0,.012,.012,6)],1.25+i*.14,1.255+i*.14,'ruby') if n==0 else None
+    elif n==3:                                            # crown on a cushion
+        plinth(p); glass(p,.5,.5,.96,1.75); cush(p,0,0,.27,.27,.97,1.12,'velvet',.1,puff=.05); q=[]
+        for i in range(32): a=2*math.pi*i/32; h=.17+.10*(abs((i%8)-4)/4)**1.5; q.append((a,h))
+        for r0,r1 in((.17,.158),):
+            p.loft([[(r0*math.cos(a),r0*.95*math.sin(a),1.12) for a,_ in q],[((r0+.012)*math.cos(a),(r0+.012)*.95*math.sin(a),1.12+h) for a,h in q],[(r1*math.cos(a),r1*.95*math.sin(a),1.12+h) for a,h in q],[(r1*math.cos(a),r1*.95*math.sin(a),1.12) for a,_ in q]],'gold',caps=False,smooth=False)
+        for i in range(8): a=math.pi/4*i; x,y=.182*math.cos(a),.173*math.sin(a); turn(p,x,y,[(.004,1.385),(.018,1.40),(.018,1.415),(.004,1.43)],('ruby','sapph','emer')[i%3],6); turn(p,.176*math.cos(a+.39),.167*math.sin(a+.39),[(.004,1.16),(.02,1.18),(.004,1.20)],('sapph','emer','ruby')[i%3],6)
+    elif n==4:                                            # winged helmet
+        plinth(p); glass(p,.5,.5,.96,1.95); turn(p,0,0,[(.10,.96),(.10,.99),(.03,1.02),(.03,1.10),(.10,1.16),(.145,1.22),(.17,1.36),(.16,1.50),(.10,1.60),(.02,1.64)],'gold',20); p.ext([[(-.02,1.18),(.02,1.18),(.03,1.42),(-.03,1.42)]],.14,.19,'silver',XZ()); [p.ext(oc(m*.075,1.385,.04,.016,.01),.14,.178,'dark',XZ()) for m in(-1,1)]; p.ext([[(-.20,1.50),(-.05,1.60),(.12,1.62),(.20,1.50),(.16,1.74),(-.06,1.80),(-.24,1.70)]],-.014,.014,'ruby',YZ(),bevel=.004,both=True)
+        for m in(-1,1): p.ext([[(0,1.36),(.10,1.50),(.13,1.80),(.06,1.66),(.05,1.74),(.0,1.60),(-.02,1.66),(-.05,1.46)]],m*.165,m*.165+m*.02 if m>0 else m*.165+.02,'gold',YZ())
+    elif n==5:                                            # chalice
+        plinth(p); glass(p,.5,.5,.96,1.7); turn(p,0,0,[(.12,.96),(.125,.98),(.05,1.01),(.025,1.06),(.05,1.11),(.025,1.16),(.03,1.22),(.11,1.29),(.135,1.42),(.14,1.50),(.13,1.50),(.10,1.32),(.02,1.28)],'gold',28); [turn(p,.118*math.cos(a),.118*math.sin(a),[(.004,1.345),(.02,1.365),(.004,1.385)],('ruby','sapph','emer')[i%3],6) for i,a in enumerate(np.arange(6)*math.pi/3)]
+    elif n==6:                                            # painted vase, lion-foot stand
+        plinth(p,.5,.7); turn(p,0,0,[(.14,.70),(.15,.74),(.10,.80),(.20,1.02),(.30,1.28),(.29,1.46),(.17,1.62),(.11,1.70),(.12,1.78),(.17,1.84),(.15,1.84),(.10,1.74)],'sapph',32); [turn(p,0,0,[(r+.004,z),(r+.008,z+.015),(r+.004,z+.03)],'gold',32) for r,z in((.155,.90),(.292,1.235),(.245,1.53),(.12,1.69))]; [tube_(p,[(m*.14,0,1.72),(m*.30,0,1.74),(m*.36,0,1.60),(m*.29,0,1.46)],.02,'gold',8) for m in(-1,1)]
+    elif n==7:                                            # giant cut gem, floating over a ring
+        plinth(p); glass(p,.5,.5,.96,1.95); turn(p,0,0,[(.20,.96),(.21,.99),(.14,1.02),(.13,1.06)],'gold',24); p.loft([[(r*math.cos(a*math.pi/4+o),r*math.sin(a*math.pi/4+o),z) for a in range(8)] for r,z,o in((.01,1.14,0),(.21,1.42,0),(.215,1.46,.39),(.13,1.55,.39))],'sapph',smooth=False)
+    elif n==8:                                            # round shield on a stand
+        plinth(p); glass(p,.5,.5,.96,2.05); c=(0,0,1.50); f=lambda r,y,m,n_=40:p.loft([[(q*math.cos(a),y0,1.50+q*math.sin(a)) for a in np.linspace(0,2*math.pi,n_,endpoint=False)] for q,y0 in zip(r,y)],m)
+        f((.43,.44,.41,.38),(.0,.03,.05,.045),'gold'); f((.38,.25,.14),(.045,.075,.085),'emer'); f((.14,.13,.06,.01),(.085,.11,.14,.15),'gold'); [p.ext([[(a_*.14+u*math.cos(t)*.0+math.cos(t+s*.10)*r,1.50+math.sin(t+s*.10)*r) for r,s in((.15,-1.2),(.37,0),(.15,1.2))] if 0 else [(math.cos(t+s)*r,1.50+math.sin(t+s)*r) for r,s in((.15,-.22),(.37,0),(.15,.22))]],.06,.085,'gold',FR((-1,0,0),(0,0,1),(0,1,0))) for a_,u in((0,0),) for t in np.arange(8)*math.pi/4]; p.ext([[(-.12,-.20),(.12,-.20),(.06,.0),(-.06,.0)]],.96,1.10,'gold')
+    elif n==9:                                            # old sun mask in gold
+        plinth(p); glass(p,.5,.5,.96,2.0); m_=[(-.17,1.20),(0,1.12),(.17,1.20),(.20,1.45),(.14,1.66),(0,1.72),(-.14,1.66),(-.20,1.45)]; s_=lambda k_:[(x*k_,1.44+(z-1.44)*k_) for x,z in m_]
+        p.loft([[(x,y,z) for x,z in s_(k_)][::-1] for k_,y in((1,.0),(1,.04),(.85,.11),(.5,.15))],'gold'); [p.ext([[(math.cos(t+s)*r,1.44+math.sin(t+s)*r*1.1) for r,s in((.20,-.12),(.37,0),(.20,.12))]],.0,.025,'gold',XZ()) for t in np.arange(16)*math.pi/8]; [p.ext(oc(m*.075,1.48,.042,.014,.01),.10,.135,'dark',XZ()) for m in(-1,1)]; p.ext([[(-.02,1.34),(.02,1.34),(.012,1.50),(-.012,1.50)]],.12,.185,'gold',XZ()); p.ext(oc(0,1.27,.055,.012,.008),.10,.135,'ruby',XZ()); turn(p,0,0,[(.10,.96),(.03,1.0),(.03,1.14)],'gold',12); p.ext([ng(0,1.60,.03,6)],.10,.15,'sapph',XZ())
+for n_ in range(10): K['exh%d'%n_]=(lambda n:(lambda p,k:exhibit(p,n)))(n_)
+@piece
+def chest(p,k):                                           # open treasure chest, spilling over
+    B=lambda y0,y1,x:rect(-x,y0,x,y1); p.ext([rect(-.62,-.38,.62,.38)[0],rect(-.57,-.33,.57,.33)[0][::-1]],.04,.52,'walnut'); p.ext(rect(-.6,-.36,.6,.36),.04,.08,'walnut'); a=[(-.40+.0,.52)]
+    lid=[(-.40-.36*math.sin(t)-.02,.54+.36*(1-math.cos(t))+.36*0+.0) for t in np.linspace(.0,math.pi,9)]; lid=[(-.38-.30*math.sin(t),.52+.36-.36*math.cos(t)) for t in np.linspace(0,math.pi,10)]; lid2=[(-.38-.25*math.sin(t),.52+.36-.31*math.cos(t)) for t in np.linspace(math.pi,0,10)]; p.ext([lid+lid2],-.62,.62,'walnut',YZ())
+    for x in(-.60,-.2,.2,.60): p.ext([[(-.395,.03),(.395,.03),(.395,.53),(.375,.53),(.375,.05),(-.375,.05),(-.375,.53),(-.395,.53)]],x-.035,x+.035,'gold',YZ()); p.ext([[(y*1.0-(.012 if i<10 else -.0),z) for i,(y,z) in enumerate(lid+lid2)]],x-.035,x+.035,'gold',YZ())
+    p.ext([rect(-.64,-.40,.64,.40)[0],rect(-.57,-.33,.57,.33)[0][::-1]],.50,.53,'gold',bevel=.006); p.ext(oc(0,.42,.07,.08,.02),.38,.43,'gold',XZ(),bevel=.008); pile(p,0,0,.56,.32,.50,.20,70,7)
+    for i in range(16): t=i*2.4; coin(p,.35*math.cos(t)*(1+i*.05),.58+.10*math.sin(t*1.7),.006+.004*(i%2),i*1.1,0)
+def coin(p,x,y,z,a,tilt,r=.042): 
+    c,s=math.cos(a),math.sin(a); R=lambda u,v,w:(x+c*u-s*(v*math.cos(tilt)-w*math.sin(tilt)),y+s*u+c*(v*math.cos(tilt)-w*math.sin(tilt)),z+v*math.sin(tilt)+w*math.cos(tilt)); p.loft([[R(q*math.cos(t),q*math.sin(t),w) for t in np.arange(8)*math.pi/4] for q,w in((r,0),(r,.008),(r*.8,.010))],'gold',smooth=False)
+def pile(p,cx,cy,rx,ry,z,h,n,seed):
+    r=np.random.default_rng(seed); k=24; f=lambda q:h*(1-q*q)
+    p.loft([[(cx+rx*q*math.cos(t)*(1+.05*math.sin(5*t+q*9)),cy+ry*q*math.sin(t)*(1+.05*math.cos(4*t)),z+f(q)) for t in np.linspace(0,2*math.pi,k,endpoint=False)] for q in(1,.85,.65,.4,.15)],'gold',smooth=False)
+    for i in range(n): q=r.random()**.5*.95; t=r.random()*6.28; coin(p,cx+rx*q*math.cos(t),cy+ry*q*math.sin(t),z+f(q)+.004,r.random()*6.28,r.uniform(-.7,.7))
+    for i in range(max(3,n//14)): q=r.random()**.5*.8; t=r.random()*6.28; x,y,zz=cx+rx*q*math.cos(t),cy+ry*q*math.sin(t),z+f(q)+.02; s=r.uniform(.03,.055); p.loft([[(x+w*s*math.cos(a),y+w*s*math.sin(a),zz+v*s) for a in np.arange(6)*math.pi/3] for w,v in((.1,-1),(1,.1),(.6,.5))],('ruby','sapph','emer')[i%3],smooth=False)
+@piece
+def goldpile(p,k):
+    p.ext(oc(0,0,1.7,1.2,.3),0,.10,'marble_black',bevel=.02); p.ext([oc(0,0,1.72,1.22,.3)[0],oc(0,0,1.66,1.16,.3)[0][::-1]],.06,.08,'led_warm'); pile(p,0,0,1.5,1.02,.10,.85,190,3)
+    blade(p,.75,.9,.05,.014,'gold',cx=.25,cy=.1,curve=.10,up=1) if 0 else None; turn(p,-.7,.35,[(.09,.55),(.03,.60),(.03,.68),(.11,.78),(.13,.90),(.12,.90),(.03,.76)],'gold',16); turn(p,.8,-.2,[(.10,.50),(.16,.66),(.14,.80),(.07,.88),(.09,.94)],'sapph',20)
+@piece
+def armor(p,k):                                           # full suit on a stand, both hands on a great sword
+    p.ext(oc(0,0,.46,.46,.12),0,.16,'marble_black',bevel=.02); p.ext([oc(0,0,.48,.48,.12)[0],oc(0,0,.42,.42,.12)[0][::-1]],.16,.175,'gold')
+    for m in(-1,1):
+        p.loft([[(m*.11+x*a,y*b+dy,z) for x,y in rr(1,1,.5)] for a,b,dy,z in((.055,.13,.05,.17),(.055,.12,.04,.23),(.045,.055,-.01,.30),(.058,.07,-.01,.48),(.045,.05,0,.62),(.066,.07,.02,.67),(.055,.06,0,.72),(.08,.09,0,.92),(.085,.095,0,1.02))],'silver'); p.loft([[(m*.11+x*a,y*b+.02,z) for x,y in rr(1,1,.5)] for a,b,z in((.05,.06,.63),(.072,.085,.67),(.05,.06,.71))],'gold')
+        cush(p,m*.27,0,.12,.13,1.42,1.60,'gold',.08); p.loft([[(m*(.28-t*.15)+x*a,y*a+t*.22,1.46-t*.38) for x,y in rr(1,1,.5)] for t,a in((0,.058),(.5,.062),(1,.045))],'silver'); cush(p,m*.05,.27,.05,.05,1.04,1.13,'gold',.03)
+    p.loft([[(x*a,y*b,z) for x,y in rr(1,1,.5)] for a,b,z in((.21,.15,.96),(.17,.125,1.06),(.155,.12,1.12),(.21,.16,1.30),(.22,.16,1.46),(.11,.10,1.58),(.07,.07,1.62))],'silver'); p.loft([[(x*a,y*b,z) for x,y in rr(1,1,.5)] for a,b,z in((.215,.155,.98),(.18,.135,1.05),(.18,.135,1.08))],'gold')
+    turn(p,0,0,[(.085,1.60),(.12,1.66),(.125,1.80),(.11,1.90),(.05,1.96),(.01,1.97)],'silver',18); p.ext(oc(0,1.79,.075,.010,.006),.10,.128,'dark',XZ()); p.ext([[(-.14,1.86),(.0,1.96),(.12,1.90),(.06,2.08),(-.12,2.14),(-.26,2.02)]],-.012,.012,'velvet',YZ()); blade(p,1.10,.92,.05,.014,'silver',cy=.33,up=-1); hilt(p,1.10,.95,'ruby',cy=.33,up=-1)
+@piece
+def shieldwall(p,k):                                      # crossed swords behind a shield, for a wall
+    p.ext(oc(0,2.2,1.05,1.05,.3),.0,.05,'velvet',XZ(),bevel=.015); p.ext([oc(0,2.2,1.12,1.12,.32)[0],oc(0,2.2,1.05,1.05,.3)[0][::-1]],0,.08,'gold',XZ(),bevel=.015)
+    for m in(-1,1):
+        q=Part('q'); blade(q,0,1.25,.05,.012,'gold'); hilt(q,0,1.1,'ruby' if m>0 else 'sapph'); a=m*.72; c,s=math.cos(a),math.sin(a); q.v=[(x*c+z*s-m*.50,y+.10+(.03 if m>0 else 0),2.2-x*s+z*c-.50) for x,y,z in q.v]; _merge(p,q,lambda v:v) if 0 else None; b=len(p.v); p.v+=q.v
+        for f,mi,sm in zip(q.f,q.m,q.smooth): p.f.append(tuple(b+i for i in f)); p.m.append(p.mi(q.mats[mi])); p.smooth.append(sm)
+    S=[(0,1.62),(.22,1.80),(.36,2.05),(.38,2.42),(.18,2.48),(0,2.56),(-.18,2.48),(-.38,2.42),(-.36,2.05),(-.22,1.80)]; t=lambda k_:[(x*k_,2.16+(z-2.16)*k_) for x,z in S]; p.loft([[(x,y,z) for x,z in t(k_)] for k_,y in((1,.13),(1.0,.17),(.9,.20))],'gold',smooth=False); p.loft([[(x,y,z) for x,z in t(k_)] for k_,y in((.9,.20),(.5,.235),(.1,.25))],'sapph',smooth=False); p.ext([ng(0,2.18,.13,6)],.22,.27,'gold',XZ(),bevel=.015)
+@piece
+def greatsword(p,k):                                      # the centrepiece: a golden sword twice your height, standing in rock
+    r=np.random.default_rng(5); rows=[]; n=14
+    for q,z in((1.75,.16),(1.6,.42),(1.15,.78),(.75,1.05),(.30,1.22)): rows.append([(q*math.cos(t)*(1+r.uniform(-.16,.16)),q*.9*math.sin(t)*(1+r.uniform(-.16,.16)),z+r.uniform(-.08,.08)) for t in np.linspace(0,2*math.pi,n,endpoint=False)])
+    p.ext(oc(0,0,2.3,2.3,.6),0,.10,'marble_black',bevel=.02); p.ext([oc(0,0,2.34,2.34,.6)[0],oc(0,0,2.24,2.24,.6)[0][::-1]],.03,.05,'led_warm'); p.ext(oc(0,0,2.05,2.05,.55),.10,.20,'marble_wall',bevel=.02); p.ext([oc(0,0,2.06,2.06,.55)[0],oc(0,0,1.98,1.98,.55)[0][::-1]],.20,.215,'gold'); p.loft(rows,'slate',smooth=False)
+    blade(p,5.0,4.1,.27,.065,'gold',up=-1); hilt(p,5.0,4.6,'ruby',up=-1); p.ext(oc(0,3.1,.035,1.3,.03),-.075,.075,'glow',XZ())
+    for i in range(5): s=.10; p.ext([[(0,4.55-i*.62+s*1.4),(s,4.55-i*.62),(0,4.55-i*.62-s*1.4),(-s,4.55-i*.62)]],-.085,.085,'gold',XZ(),bevel=.02,both=True)
+@piece
+def rope(p,k):
+    for x in(-.9,.9): turn(p,x,0,[(.15,0),(.15,.02),(.04,.05),(.022,.10),(.022,.88),(.045,.92),(.035,.98),(.005,1.0)],'gold',14)
+    tube_(p,[(-.9+1.8*t,0,.86-.28*(1-(2*t-1)**2)) for t in np.linspace(0,1,11)],.022,'velvet',8)

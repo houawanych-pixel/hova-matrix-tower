@@ -1,7 +1,7 @@
 export default async (p, ctx) => { const o = (f, a) => p.evaluate(f, a); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await ctx.route('**/houawanych-pixel.github.io/**', r => r.fulfill({ contentType: 'text/html', body: '<body style="background:#123;color:#fff;font:40px sans-serif">GAME ' + r.request().url() + '<input id=i autofocus>' }));
   // walk the whole way: lift lobby, out into the hall, up to the screen, and through it
-  await o(() => { const O = window.office; O.place(4, 15.3, 18.4, .3); }); await p.waitForTimeout(2500);
+  await o(() => { const O = window.office; O.place(6, 15.3, 18.4, .3); }); await p.waitForTimeout(2500);
   console.log('before', await o(() => [document.getElementById('enter').hidden, document.getElementById('where').textContent]));
   await o(() => { window.office.me.yaw = 0; let n = 0; while (!window.office.busy && n++ < 400) window.office.step(1 / 60); window.__n = n; });
   await p.waitForURL(/play\.html/, { timeout: 60000, waitUntil: 'commit' }); console.log('at', p.url()); await p.waitForTimeout(700); await p.screenshot({ path: '../out/w_q0.png' });
