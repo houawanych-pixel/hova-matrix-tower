@@ -11,6 +11,7 @@ import { makeTower, FLOORS, TOP, VAULT, GROUND } from './tower.js';
 import { GAMES } from './games.js';
 import { SND } from './sound.js';
 import { makePeople, CAST } from './people.js';
+import { makeDuel } from './duel.js';
 
 const $ = id => document.getElementById(id);
 const LM_MAX = __LM_MAX__, LT_MAX = __LT_MAX__, ENV_MAX = __ENV_MAX__;
@@ -80,7 +81,7 @@ function patch(mat, { lm = false, mir = false, vl = false, wat = false } = {}) {
 }
 const std = o => new THREE.MeshStandardMaterial(o);
 
-const G = {}, office = new THREE.Group(); let tower, people, screenMat, stoneMat, stoneSide, ledBlue, beam, seam, dust, ships = [];
+const none = new Set(); let duel; const G = {}, office = new THREE.Group(); let tower, people, screenMat, stoneMat, stoneSide, ledBlue, beam, seam, dust, ships = [];
 async function build() {
   const T = {}; await Promise.all(Object.entries(files).map(async ([k, p]) => T[k] = await p)); const g = await modelP;
   T.env.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(T.env).texture; scene.environmentIntensity = ENV_MAX;
@@ -111,6 +112,9 @@ async function build() {
   for (const n of ['hatch_L', 'hatch_R', 'tablet', 'lift']) { const p = new THREE.Group(); p.add(G[n]); (n === 'tablet' || n === 'lift' ? scene : office).add(p); G[n] = p; }
   tower = makeTower({ scene, T, M, lit, patch, std, led, LM_MAX, kit: await kitP, boss: await bossP, loadGlb, tex, SND, arcTex: [T.sky, T.far, T.mid, T.near] });
   people = makePeople({ scene, loader: glbP, tower, FLOORS, lightAt: tower.light });
+  duel = makeDuel({ scene, people, $, SND, calm, hint, height: (x, y) => y < 19.1 ? platform(x, y) : 0, size: () => [W, H], inside: inOffice, soul: v => { if (v > .01) { stoneMat.emissiveIntensity += v * 1.6; } },
+    raised: () => { if (S.dir > 0 && S.t < 8) S.t = 8; }, raise: () => { S.dir = 1; SND.play('vault', .8); }, fade: (on, t) => { $('fade').firstElementChild.textContent = t ?? ''; $('fade').classList.toggle('on', on); }, enter: () => { busy = false; panel(false); choose(false); S.t = S.dir = 0; if (!inOffice() || me.sit || me.y < 17.5) { me.fl = TOP; me.sit = false; me.x = 20; me.y = 18.9; me.yaw = 0; me.pitch = .06; me.gz = me.z = 0; } me.x = me.x > 20 ? 23.4 : 16.6; me.y = 18.7; me.vx = me.vy = 0; if (people.hero) people.hero.rot = null; ui(); }, leave: end => { ui(); hint(end ? 'To be continued. Press Watch the duel to see it again.' : 'Press Watch the duel any time to see it from the start.', 6000); } });
+  people.away = () => duel.on ? duel.cast : none; people.extra = duel.block; tower.also = duel.doors;
   // city outside: three cut-out layers that slide against each other as you walk
   const arc = (t, R, h0, h1, A, k) => { for (const back of [0, 1]) { const s = 48, W = back ? Math.PI - A : A, pos = [], uv = [], ix = []; for (const [z, v] of [[h0, 0], [h1, 1]]) for (let i = 0; i <= s; i++) { const a = (back ? Math.PI : 0) - W + 2 * W * i / s; pos.push(20 + R * Math.sin(a), z, -(8 - R * Math.cos(a))); uv.push(back ? i / s : 1 - i / s, v); }
     for (let i = 0; i < s; i++) ix.push(i, i + 1, i + s + 1, i + 1, i + s + 2, i + s + 1); const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); b.setIndex(ix);
@@ -143,7 +147,7 @@ function pose() {
   const s = ss(.25, .9, t) * (1 - ss(1.6, 2.2, t)); seam.material.color.setRGB(1.2 * s, 3.2 * s, 7 * s); seam.visible = s > .01;
   S.shake = S.dir ? (ss(1, 1.6, t) * (1 - ss(8, 8.6, t))) : 0;
 }
-function tapDesk() { if (!ready) return; S.dir = S.dir ? -S.dir : (S.t > LEN / 2 ? -1 : 1); S.lit = 1; SND.play('click', .5); SND.play('vault', .8); hint(S.dir > 0 ? 'The floor is opening' : 'The tablet is going back down', 3500); }
+function tapDesk() { if (!ready || duel.on || duel.load) return; S.dir = S.dir ? -S.dir : (S.t > LEN / 2 ? -1 : 1); S.lit = 1; SND.play('click', .5); SND.play('vault', .8); hint(S.dir > 0 ? 'The floor is opening' : 'The tablet is going back down', 3500); }
 
 
 // ---------- camera behind the character: shortens at walls, slides back out
@@ -188,9 +192,9 @@ function ground(x, y, z) {
 const floorAt = (x, y) => me.fl === TOP && y < 19.1 ? platform(x, y) : FLOORS[me.fl].z;
 function go(where) { if (typeof where === 'number') return place(where, 20, 21.8, 0); me.fl = TOP; me.sit = where === 'chair'; if (me.sit) { me.x = 20; me.y = 3.22; me.yaw = Math.PI; me.pitch = W < H ? .02 : -.12; } else { me.x = 20; me.y = 18.4; me.yaw = 0; me.pitch = .06; if (people?.hero) people.hero.rot = null; } me.gz = me.z = floorAt(me.x, me.y); ui(); }
 function place(i, x, y, yaw) { me.sit = false; me.fl = i; me.x = x; me.y = y; me.gz = me.z = FLOORS[i].z; me.yaw = yaw; me.pitch = .02; me.vx = me.vy = me.j = me.vj = 0; boom = 2.8; if (people?.hero) people.hero.rot = null; tower.snap(me); ui(); }
-let label = '';
+let label = '', wasIn = false;
 function ui() {
-  const o = inOffice(); $('chair').hidden = !o || me.sit; $('stand').hidden = !me.sit;
+  const o = inOffice(); if (duel) { if (o && !wasIn && ready && !duel.seen && !me.sit && !busy) duel.start(); wasIn = o; duel.ui(); } $('chair').hidden = !o || me.sit || duel?.on; $('stand').hidden = !me.sit;
   const n = FLOORS[me.fl].n + ' \u00b7 ' + (o ? 'Hova\u2019s office' : tower.room(me)); if (n !== label) $('where').textContent = label = n;
   const c = tower.cab(me); if (c && !cabIn && !busy) panel(true, true); if (!c && cabIn) panel(false); cabIn = c;
 }
@@ -198,7 +202,7 @@ let cabIn = false, busy = false;
 function panel(on, lift = false) { $('panel').hidden = !on; $('ptitle').textContent = lift ? 'Lift: choose a floor' : 'Go to a floor'; if (on) document.querySelectorAll('#floors button').forEach(b => b.setAttribute('aria-current', +b.dataset.f === me.fl)); }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function travel(i) {
-  if (busy) return; panel(false); if (i === me.fl && !me.sit) { if (!cabIn) place(i, 20, 21.8, 0); return; } busy = true;
+  if (busy || duel.load) return; if (duel.on) duel.stop(); panel(false); if (i === me.fl && !me.sit) { if (!cabIn) place(i, 20, 21.8, 0); return; } busy = true;
   const cab = cabIn, x = me.x, y = me.y; if (cab) { tower.shut = true; await wait(700); SND.play('ride', 2.2); }
   $('fade').classList.add('on'); $('fade').firstElementChild.textContent = (i > me.fl ? 'Going up to ' : 'Going down to ') + FLOORS[i].n; await wait(450);
   try { await tower.need(i); } catch (e) { console.error(e); $('fade').classList.remove('on'); tower.shut = busy = false; hint('That floor could not load. Check your connection and try again.', 6000); return; }
@@ -209,7 +213,7 @@ function move(dt) {
   let f = (key.KeyW || key.ArrowUp ? 1 : 0) - (key.KeyS || key.ArrowDown ? 1 : 0) - joy.y, r = (key.KeyD || key.ArrowRight ? 1 : 0) - (key.KeyA || key.ArrowLeft ? 1 : 0) + joy.x; const l = Math.hypot(f, r);
   if (me.faceDoor) { const d = Math.atan2(Math.sin(-me.yaw), Math.cos(me.yaw)); me.yaw += d * Math.min(1, dt * 4); if (Math.abs(d) < .03 || l > .08) me.faceDoor = 0; }
   // speed follows how far the stick is pushed; all the way out, the Run button or Shift runs. Starts and stops are smooth.
-  const on = l > .08 && !busy, m = Math.min(1, l), fast = on && (key.ShiftLeft || key.ShiftRight || me.run || joy.full), sp = on ? (fast ? 6.2 : 1.1 + 2.3 * m) : 0; me.fast = fast && sp > 0;
+  if (l > .08) duel.walkOff(); const on = l > .08 && !busy && !duel.load, m = Math.min(1, l), fast = on && (key.ShiftLeft || key.ShiftRight || me.run || joy.full), sp = on ? (fast ? 6.2 : 1.1 + 2.3 * m) : 0; me.fast = fast && sp > 0;
   { const s = Math.sin(me.yaw), c = Math.cos(me.yaw), k = Math.min(1, dt * (on ? 11 : 14)), F = on ? f / l : 0, K = on ? r / l : 0; me.vx += ((s * F - c * K) * sp - me.vx) * k; me.vy += (-(c * F + s * K) * sp - me.vy) * k; } // yaw 0 looks at the window
   if (me.j > 0 || me.vj > 0) { me.vj -= 13 * dt; me.j = Math.max(0, me.j + me.vj * dt); if (!me.j) { me.vj = 0; SND.play('step', tower.soft(me) ? .2 : .5, .8); } }
   const speed = Math.hypot(me.vx, me.vy); if (on && me.sit) stand();
@@ -261,13 +265,14 @@ const castUi = () => document.querySelectorAll('#cast button').forEach(b => b.se
 async function pick(id) { const old = heroPick; heroPick = id; castUi(); const b = document.querySelector(`#cast [data-c="${id}"]`); b.classList.add('wait'); try { await people.setHero(id); try { localStorage.setItem('tower-hero', id); } catch { } if (!third) { third = true; viewUi(); } choose(false); hint('You are ' + CAST.find(c => c[0] === id)[1], 2500); } catch (e) { console.error(e); heroPick = old; castUi(); hint('That character could not load. Check your connection and try again.', 5000); } b.classList.remove('wait'); }
 function choose(on) { $('chars').hidden = !on; if (on) { panel(false); $('extra').hidden = true; castUi(); } }
 $('who').onclick = () => choose($('chars').hidden); $('cclose').onclick = () => choose(false);
+$('pduel').onclick = async () => { panel(false); if (me.fl !== TOP) { busy = true; $('fade').classList.add('on'); $('fade').firstElementChild.textContent = 'Going up to Hova\u2019s office'; await wait(450); wasIn = true; me.fl = TOP; me.sit = false; me.x = 20; me.y = 18.8; me.gz = me.z = 0; me.yaw = 0; tower.snap(me); busy = false; } duel.start(); };
 $('lifts').onclick = () => panel($('panel').hidden, cabIn); $('pclose').onclick = () => panel(false);
 for (let i = TOP; i >= 0; i--) { const b = document.createElement('button'), t = document.createElement('b'); t.textContent = i + 1; b.append(t, FLOORS[i].n); b.dataset.f = i; b.onclick = () => travel(i); $('floors').append(b); }
 // sideways: ask the phone to turn the page; if it will not, turn the picture itself
 let rot = false, W = innerWidth, H = innerHeight, want = false;
 const orient = () => { rot = want && innerWidth < innerHeight; document.documentElement.classList.toggle('rot', rot); W = rot ? innerHeight : innerWidth; H = rot ? innerWidth : innerHeight; document.documentElement.classList.toggle('low', H < 520); $('stage').style.width = W + 'px'; $('stage').style.height = H + 'px'; $('side').textContent = want ? 'Upright view' : 'Sideways view'; $('side').hidden = !touch || (!want && innerWidth > innerHeight); };
 $('side').onclick = async () => { want = !want; if (want) { try { await document.documentElement.requestFullscreen?.(); await screen.orientation.lock('landscape'); await wait(350); } catch { } } else { try { screen.orientation.unlock(); if (document.fullscreenElement) await document.exitFullscreen(); } catch { } } size(); };
-let ht; function hint(t, ms) { $('hint').textContent = t; $('hint').classList.add('on'); clearTimeout(ht); ht = setTimeout(() => $('hint').classList.remove('on'), ms); }
+let ht; function hint(t, ms) { if (duel?.on) return; $('hint').textContent = t; $('hint').classList.add('on'); clearTimeout(ht); ht = setTimeout(() => $('hint').classList.remove('on'), ms); }
 
 // ---------- drawing, with automatic quality so phones stay smooth
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); composer.addPass(new RenderPass(scene, cam)); const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .16, .45, 1.6); composer.addPass(bloom); composer.addPass(new OutputPass());
@@ -283,7 +288,7 @@ function frame(now) {
   const sh = S.shake * .006 * (matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1); cam.position.set(me.x + Math.sin(now * .071) * sh, me.z + me.j + (calm ? 0 : .022 * Math.abs(Math.sin((me.bob ?? 0) * 2.1)) * Math.min(1, Math.hypot(me.vx, me.vy) / 3)) + (me.sit ? 1.32 + .56 * S.up : me.eye) + Math.sin(now * .093) * sh, -(me.y + (me.sit ? .5 * S.up : 0))); cam.rotation.set(me.pitch - (me.sit ? .12 * S.up : 0), me.yaw + 0, 0);
   { const fv = fov0 + (me.fast && !calm ? 6 : 0); if (Math.abs(cam.fov - fv) > .05) { cam.fov += (fv - cam.fov) * Math.min(1, dt * 6); cam.updateProjectionMatrix(); } }
   // yaw 0 faces the window (+z in three)
-  cam.rotation.y += Math.PI; if (third && people.hero && !me.sit) behind(dt); cam.updateMatrixWorld(); const show = third && !me.sit && boom > .55 && !(me.dive && (tower.floor[me.fl].portals.find(p => p.diving)?.diving ?? 0) > .45); people.heroFrame(me, dt, show); if (ready) people.frame(me.fl, me, dt);
+  cam.rotation.y += Math.PI; if (third && people.hero && !me.sit) behind(dt); cam.updateMatrixWorld(); duel.frame(raw, cam); const show = !(duel.on && duel.movie) && third && !me.sit && boom > .55 && !(me.dive && (tower.floor[me.fl].portals.find(p => p.diving)?.diving ?? 0) > .45); people.heroFrame(me, dt, show); if (ready) people.frame(me.fl, me, dt);
   for (const s of ships) { const u = s.userData, a = ((u.o + now / 1000 * u.v) % 2.4 + 2.4) % 2.4 - 1.2; s.position.set(20 + u.R * Math.sin(a), u.h + Math.sin(now / 1900 + u.o * 9) * .5, -(8 - u.R * Math.cos(a))); s.rotation.y = -Math.atan2(u.R * Math.sin(a), u.R * Math.cos(a)) * -1 + (u.v < 0 ? Math.PI : 0); }
   if (dust.visible) { const p = dust.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, (p.getY(i) + dt * (.12 + (i % 7) * .03)) % 4.2); p.needsUpdate = true; }
   if (Q[q][1]) renderMirror(); else mirror.on.value = 0; composer.render();
@@ -291,4 +296,4 @@ function frame(now) {
 }
 build().then(async () => { const id = new URLSearchParams(location.search).get('from'), g = GAMES[id]; tower.onDoor = t => SND.play('door', t === 'lift' ? .5 : .75, t === 'main' ? .85 : 1); total += 1; await Promise.all([0, ...(g ? [FLOORS.findIndex(f => f.g === g.f)] : [])].map(i => tower.need(i).then(step))); await people.setHero(heroPick).catch(e => console.error(e)); size(); if (!emerge(id)) { place(0, 20, 5.4, Math.PI); } pose(); ready = true; last = performance.now(); renderer.setAnimationLoop(frame); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 900); let seenCast = true; try { seenCast = !!localStorage.getItem('tower-hero'); } catch { } if (!seenCast && !id) choose(true); hint(touch ? 'Left thumb walks, push further to run. Right thumb looks around. The lifts are straight ahead.' : 'W A S D walks, Shift runs, Space jumps, F is full screen. Drag to look around.', 9000); if (!touch) $('joy').hidden = $('jump').hidden = $('run').hidden = true; fsUi(); tower.rest(); })
   .catch(e => { console.error(e); $('msg').textContent = 'The tower could not load. Close this page and open it again.'; });
-window.office = { get people() { return people; }, pick, choose, get third() { return third; }, set third(v) { third = v; viewUi(); }, jump, joy, dive, emerge, SND, TOP, VAULT, get busy() { return busy; }, step(dt) { key.KeyW = 1; move(dt); key.KeyW = 0; }, get tower() { return tower; }, ground, travel, place, FLOORS, me, S, go, tapDesk, tapAt, free, floorAt, cam, scene, renderer, G, get q() { return q; } };
+window.office = { get duel() { return duel; }, get camera() { return cam; }, get people() { return people; }, pick, choose, get third() { return third; }, set third(v) { third = v; viewUi(); }, jump, joy, dive, emerge, SND, TOP, VAULT, get busy() { return busy; }, step(dt) { key.KeyW = 1; move(dt); key.KeyW = 0; }, get tower() { return tower; }, ground, travel, place, FLOORS, me, S, go, tapDesk, tapAt, free, floorAt, cam, scene, renderer, G, get q() { return q; } };
