@@ -2,14 +2,20 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import DATA from '../../out/tdata.json';
+import { GAMES } from './games.js';
 export const FLOORS = [
-  { k: 'lobby', z: -28, n: 'Lobby', d: 'The grand lobby. Look up through all the floors.' },
-  { k: 'show', z: -20, n: 'Showcase', d: 'The showcase floor: game bays, arcade, screening room and shop.' },
-  { k: 'game', z: -16, n: 'Echo Vision', d: 'The Echo Vision floor.', set: [14, 14, 15] },
-  { k: 'game', z: -12, n: 'Chronicle Clash', d: 'The Chronicle Clash floor.', set: [1, 5] },
-  { k: 'game', z: -8, n: 'Homelancer', d: 'The Homelancer floor.', set: [0, 4, 3, 6] },
-  { k: 'vault', z: -4, n: 'Hidden vault', d: 'The hidden vault, right under the office. The tablet waits here.' },
-  { k: 'boss', z: 0, n: 'Boss floor', d: 'The boss floor. Hova\u2019s office is through the big doors.' }];
+  { k: 'lobby', n: 'Lobby', d: 'The grand lobby. The lifts and stairs are at the back.' },
+  { k: 'show', n: 'Showcase', d: 'The showcase floor: game bays, arcade, screening room and shop.' },
+  { k: 'game', n: 'Hova Matrix 1', d: 'The Hova Matrix 1 floor. Walk into a screen to play that game.', g: 'm1' },
+  { k: 'game', n: 'Hova Matrix 2', d: 'The Hova Matrix 2 floor. Walk into a screen to play that game.', g: 'm2' },
+  { k: 'game', n: 'Hova Matrix 3', d: 'The Hova Matrix 3 floor. Walk into a screen to play that game.', g: 'm3' },
+  { k: 'game', n: 'Echo Vision', d: 'The Echo Vision floor. Walk into the screen to go in.', g: 'ev', set: [14, 14, 15] },
+  { k: 'game', n: 'Chronicle Clash', d: 'The Chronicle Clash floor. Walk into the screen to play.', g: 'cc', set: [1, 5] },
+  { k: 'game', n: 'Homelancer', d: 'The Homelancer floor. Walk into the screen to play.', g: 'hl', set: [0, 4, 3, 6] },
+  { k: 'vault', n: 'Hidden vault', d: 'The hidden vault, right under the office. The tablet waits here.' },
+  { k: 'boss', n: 'Boss floor', d: 'The boss floor. Hova\u2019s office is through the big doors.' }];
+export const TOP = FLOORS.length - 1, VAULT = TOP - 1, GROUND = -4 * TOP - 4; // every floor is 4 m, the lobby 8
+FLOORS.forEach((f, i) => f.z = i ? (i - TOP) * 4 : GROUND);
 const title = s => s.toLowerCase().replace(/(^|\s)\w/g, c => c.toUpperCase()).replace('Wc', 'Washrooms').replace('Link', 'Side Hallway');
 const GAIN = { boss: 1.55, lobby: 1.2, vault: 1.15 };
 export function makeTower({ scene, T, M, lit, patch, std, led, LM_MAX, kit, boss, loadGlb, tex }) {
@@ -50,28 +56,50 @@ export function makeTower({ scene, T, M, lit, patch, std, led, LM_MAX, kit, boss
   // marble runs around the round pillars in one piece
   function wrapPillars(root) { const PIL = DATA.lobby.pillars; const v = new THREE.Vector3(); root.traverse(o => { if (!o.isMesh || o.material.map !== T.wall) return; const g = o.geometry, p = g.attributes.position, ix = g.index, uv0 = g.attributes.uv, uv = new THREE.BufferAttribute(new Float32Array(uv0.count * 2), 2); for (let i = 0; i < uv0.count; i++) uv.setXY(i, uv0.getX(i), uv0.getY(i)); g.setAttribute('uv', uv); o.updateWorldMatrix(true, false);
     for (let t = 0; t < ix.count; t += 3) { const id = [ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)], w = id.map(i => v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray()), q = PIL.find(c => w.every(a => Math.hypot(a[0] - c[0], -a[2] - c[1]) < .75)); if (!q || w.every(a => a[1] < .2)) continue; const u = w.map(a => Math.atan2(-a[2] - q[1], a[0] - q[0]) / Math.PI / 2 + .5), hi = Math.max(...u) > .75; id.forEach((i, n) => uv.setXY(i, (hi && u[n] < .25 ? u[n] + 1 : u[n]) + q[0] * .13, w[n][1] / 3.77 + q[1] * .07)); } }); }
-  function raise(i) { const f = FLOORS[i], l = level[f.k], G = new THREE.Group(); G.position.y = f.z; const base = l.used ? l.g.clone() : l.g; l.used = true; G.add(base); let cap; base.traverse(o => { if (o.name.startsWith('T_cap')) cap = o; }); if (cap) { cap.visible = i === 4; if (!cap.userData.t) { cap.userData.t = 1; const p = cap.parent, w = new THREE.Group(); p.add(w); w.position.z = -16; w.scale.z = -1; w.add(cap); } }
-    const sm = f.set ? atlas(f.set) : screens.all, fur = new THREE.Group(); for (const [m, g] of l.fur) fur.add(new THREE.Mesh(g, m === 'screens' ? sm : F[m])); G.add(fur);
+  // game screens you can walk into: gold frame, light strip, and a picture that ripples like water
+  const SW = 3.5, SH = SW * 9 / 16, rim = (w, h, t, c) => { const P = (S, a, b, k) => { S.moveTo(-a + k, -b); S.lineTo(a - k, -b); S.lineTo(a, -b + k); S.lineTo(a, b - k); S.lineTo(a - k, b); S.lineTo(-a + k, b); S.lineTo(-a, b - k); S.lineTo(-a, -b + k); S.closePath(); return S; }, s = P(new THREE.Shape(), w / 2 + t, h / 2 + t, c); s.holes.push(P(new THREE.Path(), w / 2, h / 2, .001)); return s; };
+  const frameG = new THREE.ExtrudeGeometry(rim(SW, SH, .13, .16), { depth: .07, bevelThickness: .025, bevelSize: .02, bevelSegments: 2 }), stripG = new THREE.ExtrudeGeometry(rim(SW - .05, SH - .05, .025, .001), { depth: .03, bevelEnabled: false }), screenG = new THREE.PlaneGeometry(SW, SH), blank = new THREE.DataTexture(new Uint8Array([8, 12, 24, 255]), 1, 1); blank.needsUpdate = true;
+  const portalMat = () => new THREE.ShaderMaterial({ uniforms: { map: { value: blank }, t: { value: 0 }, amp: { value: 0 }, hit: { value: new THREE.Vector2(.5, .5) }, go: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform sampler2D map;uniform float t,amp,go;uniform vec2 hit;varying vec2 u;
+      float wave(vec2 p){float d=length(p);return (sin(d*30.-t*6.)*exp(-d*2.2)+.35*sin(d*52.-t*9.+1.)*exp(-d*3.5));}
+      void main(){vec2 p=(u-hit)*vec2(1.7778,1.);float e=.006,w=wave(p);vec2 g=vec2(wave(p+vec2(e,0.))-w,wave(p+vec2(0.,e))-w)/e;
+      vec2 q=clamp(u-g*amp*.0011-p*go*.25*(1.+w),.002,.998);vec3 c=texture2D(map,q).rgb;
+      float s=pow(max(0.,dot(normalize(vec3(-g*amp*.05,1.)),normalize(vec3(.45,.6,.75)))),24.);c=c*(1.15+.18*w*amp)+vec3(.35,.7,1.)*s*amp*.8;
+      vec2 b=min(u,1.-u);c+=vec3(.15,.45,1.)*amp*.9*exp(-min(b.x*1.78,b.y)*14.);c=mix(c,vec3(.75,1.15,1.7),go*go*go*.85);
+      gl_FragColor=vec4(c,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` });
+  function makePortals(f, G) { if (!f.g) return []; return Object.entries(GAMES).filter(([, g]) => g.f === f.g).map(([id, g], n, all) => { const x = (all.length === 1 ? [15.3] : [15.3, 24.7, 11.1, 28.9, 6.9, 33.1])[n], P = new THREE.Group(), m = portalMat(), s = new THREE.Mesh(screenG, m); P.add(new THREE.Mesh(frameG, M.gold), new THREE.Mesh(stripG, led(.6, 1.9, 4.6)), s); s.position.z = .035;
+      const pl = new THREE.Mesh(plate, signMat('', g.n)); pl.scale.set(1.9, .36, 1); pl.position.set(0, SH / 2 + .36, .03); P.add(pl); P.position.set(x, .17 + SH / 2, -16.2); P.rotation.y = Math.PI; G.add(P); return { id, n: g.n, x, y: 16.2, m, amp: 0 }; }); }
+  function raise(i) { const f = FLOORS[i], l = level[f.k], G = new THREE.Group(); G.position.y = f.z; const base = l.used ? l.g.clone() : l.g; l.used = true; G.add(base); let cap; base.traverse(o => { if (o.name.startsWith('T_cap')) cap = o; }); if (cap) { if (!cap.userData.t) { cap.userData.t = 1; const p = cap.parent, w = new THREE.Group(); p.add(w); w.position.z = -16; w.scale.z = -1; w.add(cap); } }
+    const sm = f.k === 'game' ? atlas(f.set ?? [15]) : screens.all, fur = new THREE.Group(); for (const [m, g] of l.fur) fur.add(new THREE.Mesh(g, m === 'screens' ? sm : F[m])); G.add(fur);
     const doors = doorSet(f.k), by = {}; for (const d of doors) (by[d.p] ??= []).push(d); const inst = []; for (const p in by) for (const [m, g0] of kitG[p]) { const g = g0.clone(); { const c = g.attributes.color; for (let q = 0; q < c.count; q++) { const s = Math.sqrt(1.6 * .5 / LM_MAX); c.setXYZ(q, c.getX(q) * s, c.getY(q) * s * .92, c.getZ(q) * s * .82); } four(g); } const I = new THREE.InstancedMesh(g, F[m], by[p].length); I.frustumCulled = false; I.userData.d = by[p]; inst.push(I); G.add(I); }
     const sg = new THREE.Mesh(plate, signMat(String(i + 1), f.n)); sg.scale.set(1.7, .53, 1); sg.position.set(17.2, 1.75, -23.80); const s2 = new THREE.Mesh(plate, stairSign); s2.scale.set(.62, .194, 1); s2.position.set(20, 2.38, -23.79); const s3 = sg.clone(); s3.position.x = 22.8; G.add(sg, s2, s3);
-    G.visible = false; scene.add(G); floor[i] = { G, doors, inst, fur, dirty: true }; }
+    const portals = makePortals(f, G);
+    G.visible = false; scene.add(G); floor[i] = { def: f, G, doors, inst, fur, cap, portals, sm, dirty: true }; }
+  const dress = f => { if (f.dressed) return; f.dressed = 1; const own = !f.def.set; Promise.all(f.portals.map(p => tex('games/' + p.id + '.webp', { rep: false }).then(t => { t.flipY = false; p.m.uniforms.map.value = flip(t); return t.image; }))).then(im => { if (!own || !im.length) return; const t = f.sm.emissiveMap, c = t.image, g = c.getContext('2d'), w = c.width / 4, h = c.height / 4; for (let i = 0; i < 16; i++) g.drawImage(im[i % im.length], (i % 4) * w, (i >> 2) * h, w, h); t.needsUpdate = true; }).catch(e => { f.dressed = 0; console.error(e); }); };
+  const flip = t => { const u = new THREE.Texture(t.image); u.colorSpace = THREE.SRGBColorSpace; u.anisotropy = 8; u.generateMipmaps = true; u.minFilter = THREE.LinearMipmapLinearFilter; u.needsUpdate = true; t.dispose(); return u; };
   const loading = {}; const need = i => { const k = FLOORS[i].k; return loading[k] ??= Promise.all([loadGlb(k), tex('lm_' + k + '.webp', { rep: false })]).then(([g, t]) => { assemble(k, g, t); FLOORS.forEach((f, j) => f.k === k && raise(j)); }).catch(e => { delete loading[k]; throw e; }); };
-  assemble('boss', boss, T.lm_boss); raise(6); loading.boss = Promise.resolve();
+  assemble('boss', boss, T.lm_boss); raise(TOP); loading.boss = Promise.resolve();
   // street level outside
   const gc = document.createElement('canvas'); gc.width = gc.height = 512; const g = gc.getContext('2d'); g.fillStyle = '#0b0e18'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 512; i += 32) { g.fillStyle = '#141a2b'; g.fillRect(i, 0, 1, 512); g.fillRect(0, i, 512, 1); } g.globalCompositeOperation = 'lighter'; for (let a = 0; a < 40; a++) { const t = a / 40 * Math.PI * 2, x = 256 + 105 * Math.cos(t), y = 256 + 105 * Math.sin(t), r = g.createRadialGradient(x, y, 0, x, y, 16); r.addColorStop(0, 'rgba(255,190,110,.8)'); r.addColorStop(1, 'rgba(255,160,80,0)'); g.fillStyle = r; g.fillRect(x - 16, y - 16, 32, 32); }
-  const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace; const plaza = new THREE.Mesh(new THREE.CircleGeometry(109, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: gt })); plaza.position.set(20, -28.12, -20); scene.add(plaza);
-  const tw = { data: i => DATA[FLOORS[i].k], at, shut: false, need, floor,
+  const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace; const plaza = new THREE.Mesh(new THREE.CircleGeometry(109, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: gt })); plaza.position.set(20, GROUND - .12, -20); scene.add(plaza);
+  const tw = { data: i => DATA[FLOORS[i].k], at, shut: false, v: new THREE.Vector2(), calm: matchMedia('(prefers-reduced-motion:reduce)').matches, portal: (i, id) => floor[i]?.portals.find(p => p.id === id),  need, floor,
     walk: (i, x, y) => !!floor[i] && bit(FLOORS[i].k, x, y) && !(tw.shut && y > 23.8 && y < 24.4),
     room(me) { const d = DATA[FLOORS[me.fl].k], r = roomAt(d, me.x, me.y); return r ? title(r[0]) : ''; },
+    soft: me => ['ARCADE', 'SCREENING', 'LOUNGE', 'MEETING', 'REVIEW', 'SOUND'].includes(roomAt(DATA[FLOORS[me.fl].k], me.x, me.y)?.[0]),
     cab: me => me.y > 24.35 && me.y < 27.9 && (me.x > 12.1 && me.x < 15.9 || me.x > 24.1 && me.x < 27.9),
+    alone(me, on) { if (on) { tw.hid = floor.filter((f, i) => f && f.G.visible && i !== me.fl && i < VAULT); for (const f of tw.hid) f.G.visible = false; } else for (const f of tw.hid) f.G.visible = true; },
     snap(me) { tw.update(me, 9, false); },
-    async rest() { for (const i of [5, 4, 1, 0]) { try { await need(i); } catch (e) { console.error(e); } } },
+    async rest() { for (const i of [0, 1, 2, VAULT]) { try { await need(i); } catch (e) { console.error(e); } } },
     update(me, dt, hatch) {
-      const c = me.fl, stairs = me.y > 24.15 && me.y < 27.85 && me.x > 16.15 && me.x < 23.85, open = c < 5 && me.y < 24 && me.y > -1;
-      floor.forEach((f, i) => { if (!f) return; const on = i === c || open && i < 5 || stairs && Math.abs(i - c) === 1 || i === 5 && hatch; f.G.visible = on; f.fur.visible = on && (i === c || !stairs && (i < 5 && Math.abs(i - c) < 3 || i === 5)); if (!on) return;
-        for (const d of f.doors) { const near = i === c && Math.hypot(me.x - d.x, me.y - d.y) < (d.t === 'main' ? 3.4 : d.t === 'lift' ? 2.1 : 1.9) && Math.abs(me.z - FLOORS[i].z) < 1 && !(tw.shut && d.t === 'lift'), v = Math.min(1, Math.max(0, d.v + (near ? 1 : -1) * dt * 2.4)); if (v !== d.v) { d.v = v; f.dirty = true; } }
+      const c = me.fl, last = VAULT - 1, now = performance.now() / 1000, stairs = me.y > 24.15 && me.y < 27.85 && me.x > 16.15 && me.x < 23.85, open = c < VAULT && me.y < 24 && me.y > -1;
+      floor.forEach((f, i) => { if (!f) return; const on = i === c || open && i < VAULT && (i - c < 3 && c - i < 3) || stairs && Math.abs(i - c) === 1 || i === VAULT && hatch; f.G.visible = on; f.fur.visible = on && (i === c || !stairs && (i === c - 1 && me.y < 15.9 || i === VAULT)); if (!on) return; if (f.cap) f.cap.visible = i === last || i === c + 2; if (i === c) dress(f);
+        for (const p of f.portals) { const d = i === c ? Math.hypot(Math.max(0, Math.abs(me.x - p.x) - 1.4), me.y - p.y) : 9, a = p.diving ? 2.2 : Math.max(0, 1 - Math.max(0, d - .5) / 2.6); p.amp += (a - p.amp) * Math.min(1, dt * 3); const u = p.m.uniforms; u.t.value = now % 1000; u.amp.value = tw.calm ? p.amp * .3 : p.amp; u.go.value = p.diving ?? 0; if (i === c && !p.diving) u.hit.value.lerp(tw.v.set(Math.min(.9, Math.max(.1, .5 - (me.x - p.x) / SW)), .55), Math.min(1, dt * 5)); }
+        for (const d of f.doors) { const was = d.near, near = d.near = i === c && Math.hypot(me.x - d.x, me.y - d.y) < (d.t === 'main' ? 3.4 : d.t === 'lift' ? 2.1 : 1.9) && Math.abs(me.z - FLOORS[i].z) < 1 && !(tw.shut && d.t === 'lift'), v = Math.min(1, Math.max(0, d.v + (near ? 1 : -1) * dt * 2.4)); if (near && !was && d.v < .1 && dt < 1 && !(d.a >= Math.PI)) tw.onDoor?.(d.t); if (v !== d.v) { d.v = v; f.dirty = true; } }
         if (f.dirty) { f.dirty = false; for (const I of f.inst) { I.userData.d.forEach((d, n) => { const e = d.v * d.v * (3 - 2 * d.v) * d.s; I.setMatrixAt(n, mat4(d.x + Math.cos(d.a) * e, d.y + Math.sin(d.a) * e, d.a)); }); I.instanceMatrix.needsUpdate = true; } } });
-      plaza.visible = c < 5;
+      plaza.visible = c < VAULT;
     } };
   return tw;
 }

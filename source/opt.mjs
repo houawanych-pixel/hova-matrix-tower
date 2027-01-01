@@ -1,0 +1,5 @@
+import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { dedup, weld, reorder, quantize, prune } from '@gltf-transform/functions'; import { EXTMeshoptCompression } from '@gltf-transform/extensions'; import { MeshoptEncoder } from 'meshoptimizer';
+await MeshoptEncoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+const d = await io.read('../out/office_raw.glb'); await d.transform(weld(), prune({ keepAttributes: true }), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 16, quantizeNormal: 10, quantizeTexcoord: 16 }));
+d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE }); 
+for (const n of d.getRoot().listNodes()) console.log(n.getName(), n.getTranslation().map(v => +v.toFixed(2)), n.getMesh()?.listPrimitives().map(p => p.listSemantics().join('/') + ':' + p.getMaterial()?.getName()).slice(0, 2)); await io.write('../dist/assets/office.glb', d);

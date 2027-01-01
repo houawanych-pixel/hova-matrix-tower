@@ -1,0 +1,1 @@
+export default async p => { console.log(await p.evaluate(async () => { const o = window.office, L = []; const pp = o.tower.portal(4, 'rage-impact'); L.push([pp.x, pp.y]); o.emerge('rage-impact'); for (let i = 0; i < 12; i++) { L.push([+o.me.y.toFixed(2), +(o.me.step || 0).toFixed(2)]); await new Promise(r => setTimeout(r, 400)); } return JSON.stringify(L); })); };

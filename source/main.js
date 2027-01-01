@@ -7,7 +7,9 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { makeTower, FLOORS } from './tower.js';
+import { makeTower, FLOORS, TOP, VAULT, GROUND } from './tower.js';
+import { GAMES } from './games.js';
+import { SND } from './sound.js';
 
 const $ = id => document.getElementById(id);
 const LM_MAX = __LM_MAX__, LT_MAX = __LT_MAX__, ENV_MAX = __ENV_MAX__;
@@ -34,7 +36,7 @@ const files = {
   sky: tex('sky.webp', { rep: false, flip: true }), far: tex('city_far.webp', { rep: false, flip: true }), mid: tex('city_mid.webp', { rep: false, flip: true }), near: tex('city_near.webp', { rep: false, flip: true }) };
 const glbP = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const loadGlb = f => import(new URL('./assets/' + f + '.js', import.meta.url).href).then(m => { const s = atob(m.default), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return glbP.parseAsync(a.buffer, ''); });
-total += 3; const [modelP, kitP, bossP] = ['model', 'kit', 'boss'].map(f => loadGlb(f).then(g => { step(); return g; }));
+total += 6; const [modelP, kitP, bossP] = ['model', 'kit', 'boss'].map(f => loadGlb(f).then(g => { step(); return g; }));
 
 // ---------- planar mirror for the polished floor
 const mirror = { rt: new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 }), cam: new THREE.PerspectiveCamera(), mat: { value: new THREE.Matrix4() }, tex: { value: null }, on: { value: 1 }, y: { value: 0 } };
@@ -50,7 +52,7 @@ function renderMirror() {
   const q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c.multiplyScalar(2 / c.dot(q));
   e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w;
   mirror.on.value = 0; mirror.tex.value = null; const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
-  renderer.setRenderTarget(mirror.rt); renderer.clear(); renderer.render(scene, m); renderer.setRenderTarget(null);
+  renderer.setRenderTarget(mirror.rt); renderer.clear(); tower.alone(me, true); renderer.render(scene, m); tower.alone(me, false); renderer.setRenderTarget(null);
   renderer.toneMapping = tm; mirror.on.value = 1; mirror.tex.value = mirror.rt.texture;
 }
 // baked light does all the diffuse work; reflections are shaded by it, and the floor uses the mirror
@@ -130,26 +132,20 @@ const LEN = 9; const S = { t: 0, dir: 0, lit: 0, shake: 0, up: 0 };
 function pose() {
   const t = S.t, drop = ss(1.0, 1.7, t), slide = ss(1.6, 3.6, t), rise = ss(3.0, 8.3, t);
   for (const [n, k] of [['hatch_L', -1], ['hatch_R', 1]]) G[n].position.set(k * 2.55 * slide, -.34 * drop, 0);
-  const y = -3.95 * (1 - rise); G.tablet.position.y = G.lift.position.y = y; G.tablet.visible = G.lift.visible = t > .9 || me.fl === 5;
+  const y = -3.95 * (1 - rise); G.tablet.position.y = G.lift.position.y = y; G.tablet.visible = G.lift.visible = t > .9 || me.fl === VAULT;
   const b = ss(-3.4, -.4, y); stoneMat.lightMapIntensity = stoneSide.lightMapIntensity = LT_MAX * Math.PI * (.10 + .90 * b);
   stoneMat.emissiveIntensity = .5 * rise + 2.2 * ss(7.6, 9, t); const f = ss(.9, 2.4, t) * (1 - .72 * ss(7.6, 9, t));
   beam.material.uniforms.a.value = f * .4; beam.visible = f > .01; dust.material.opacity = ss(2, 4, t) * .8; dust.visible = t > 1.5;
   const s = ss(.25, .9, t) * (1 - ss(1.6, 2.2, t)); seam.material.color.setRGB(1.2 * s, 3.2 * s, 7 * s); seam.visible = s > .01;
   S.shake = S.dir ? (ss(1, 1.6, t) * (1 - ss(8, 8.6, t))) : 0;
 }
-function tapDesk() { if (!ready) return; S.dir = S.dir ? -S.dir : (S.t > LEN / 2 ? -1 : 1); S.lit = 1; sound(S.dir); hint(S.dir > 0 ? 'The floor is opening' : 'The tablet is going back down', 3500); }
+function tapDesk() { if (!ready) return; S.dir = S.dir ? -S.dir : (S.t > LEN / 2 ? -1 : 1); S.lit = 1; SND.play('click', .5); SND.play('vault', .8); hint(S.dir > 0 ? 'The floor is opening' : 'The tablet is going back down', 3500); }
 
-let ac; function sound(d, far = 1) { try {
-  ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); const t = ac.currentTime, o = (f, a, l, type = 'sine', at = 0) => { const s = ac.createOscillator(), g = ac.createGain(); s.type = type; s.frequency.value = f; g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(a, t + at + .02); g.gain.exponentialRampToValueAtTime(.0001, t + at + l); s.connect(g).connect(ac.destination); s.start(t + at); s.stop(t + at + l + .1); };
-  if (d === 0) { o(660, .05, .5); o(70, .10, .9 + far * .15, 'triangle', .1); o(988, .05, .8, 'sine', 1.5); return; } o(880, .06, .5); o(1320, .04, .7, 'sine', .08); const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * 8, ac.sampleRate), c = b.getChannelData(0); let v = 0; for (let i = 0; i < c.length; i++) { v = v * .985 + (Math.random() * 2 - 1) * .12; c[i] = v; }
-  n.buffer = b; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 130; const g = ac.createGain(); g.gain.setValueAtTime(0, t + .9); g.gain.linearRampToValueAtTime(.55, t + 1.6); g.gain.linearRampToValueAtTime(.4, t + 7); g.gain.linearRampToValueAtTime(0, t + 8.3); n.connect(lp).connect(g).connect(ac.destination); n.start(t); n.stop(t + 8.5);
-  if (d > 0) { o(110, .16, 3, 'triangle', 8); o(220, .09, 3, 'sine', 8); o(330, .05, 3.4, 'sine', 8.05); }
-} catch (e) { } }
 
 // ---------- walking
-const me = { x: 20, y: 18.4, z: 0, yaw: 0, pitch: .06, sit: false, eye: 1.68, fl: 6 }, key = {}, joy = { x: 0, y: 0 };
+const me = { x: 20, y: 18.4, z: 0, yaw: 0, pitch: .06, sit: false, eye: 1.68, fl: TOP }, key = {}, joy = { x: 0, y: 0 };
 const inR = (x, y, a, b, c, d) => x > a && x < c && y > b && y < d;
-const inOffice = () => me.fl === 6 && inR(me.x, me.y, 4, -1, 36, 20.02);
+const inOffice = () => me.fl === TOP && inR(me.x, me.y, 4, -1, 36, 20.02);
 const platform = (x, y) => { const d = Math.max(10 - x, x - 30, y - 6.4); return d <= 0 ? .9 : Math.max(0, .9 - .18 * Math.ceil(d / .36)); };
 const hatchBusy = () => S.t > .8 || S.dir > 0;
 function free(x, y) { // inside the office
@@ -161,12 +157,12 @@ function free(x, y) { // inside the office
   return !(hatchBusy() && inR(x, y, 17.1, 9.85, 22.9, 13.15));
 }
 // the stairwell: corridor and landing at every floor, two flights and a half landing between floors
-const inStairs = (x, y) => inR(x, y, 16.15, Math.abs(x - 20) < .3 ? 23.9 : 24.15, 23.85, 27.85), B0 = -28;
+const inStairs = (x, y) => inR(x, y, 16.15, Math.abs(x - 20) < .3 ? 23.9 : 24.15, 23.85, 27.85), B0 = GROUND;
 function stairZ(x, y, z) {
   if (x < 16.42 || x > 23.6 || y > 27.62) return null; const c = [];
   if (x > 18.32 && Math.abs(y - 25.21) < .2 || inR(x, y, 18.3, 26.35, 21.38, 26.71)) return null;
   if (y < 25.2 || x <= 18.3) for (const f of FLOORS) c.push(f.z);
-  if (x <= 18.3 && y >= 25.2) c.push(-24); if (x < 18.32 && Math.abs(y - 25.21) < .2 && Math.abs(z + 24) < .5) return null;
+  if (x <= 18.3 && y >= 25.2) c.push(B0 + 4); if (x < 18.32 && Math.abs(y - 25.21) < .2 && Math.abs(z - B0 - 4) < .5) return null;
   if (y > 25.2) for (let b = B0; b < 0; b += 4) { if (x > 21.38) c.push(b + 2); else if (x > 18.3) c.push(y < 26.53 ? b + 2 * (x - 18.3) / 3.08 : b + 2 + 2 * (21.38 - x) / 3.08); }
   let r = null; for (const v of c) if (Math.abs(v - z) < .5 && (r === null || Math.abs(v - z) < Math.abs(r - z))) r = v; return r;
 }
@@ -174,11 +170,11 @@ function stairZ(x, y, z) {
 function ground(x, y, z) {
   if (inStairs(x, y)) return stairZ(x, y, z);
   const i = tower.at(z), f = FLOORS[i]; if (Math.abs(z - f.z) > 1.3) return null;
-  if (i === 6 && free(x, y)) return platform(x, y);
+  if (i === TOP && free(x, y)) return platform(x, y);
   return tower.walk(i, x, y) ? f.z : null;
 }
-const floorAt = (x, y) => me.fl === 6 && y < 19.1 ? platform(x, y) : FLOORS[me.fl].z;
-function go(where) { if (typeof where === 'number') return place(where, 20, 21.8, 0); me.fl = 6; me.sit = where === 'chair'; if (me.sit) { me.x = 20; me.y = 3.22; me.yaw = Math.PI; me.pitch = W < H ? .02 : -.12; } else { me.x = 20; me.y = 18.4; me.yaw = 0; me.pitch = .06; } me.gz = me.z = floorAt(me.x, me.y); ui(); }
+const floorAt = (x, y) => me.fl === TOP && y < 19.1 ? platform(x, y) : FLOORS[me.fl].z;
+function go(where) { if (typeof where === 'number') return place(where, 20, 21.8, 0); me.fl = TOP; me.sit = where === 'chair'; if (me.sit) { me.x = 20; me.y = 3.22; me.yaw = Math.PI; me.pitch = W < H ? .02 : -.12; } else { me.x = 20; me.y = 18.4; me.yaw = 0; me.pitch = .06; } me.gz = me.z = floorAt(me.x, me.y); ui(); }
 function place(i, x, y, yaw) { me.sit = false; me.fl = i; me.x = x; me.y = y; me.gz = me.z = FLOORS[i].z; me.yaw = yaw; me.pitch = .02; tower.snap(me); ui(); }
 let label = '';
 function ui() {
@@ -191,24 +187,35 @@ function panel(on, lift = false) { $('panel').hidden = !on; $('ptitle').textCont
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function travel(i) {
   if (busy) return; panel(false); if (i === me.fl && !me.sit) { if (!cabIn) place(i, 20, 21.8, 0); return; } busy = true;
-  const cab = cabIn, x = me.x, y = me.y; if (cab) { tower.shut = true; await wait(700); sound(0, Math.abs(i - me.fl)); }
+  const cab = cabIn, x = me.x, y = me.y; if (cab) { tower.shut = true; await wait(700); SND.play('ride', 2.2); }
   $('fade').classList.add('on'); $('fade').firstElementChild.textContent = (i > me.fl ? 'Going up to ' : 'Going down to ') + FLOORS[i].n; await wait(450);
   try { await tower.need(i); } catch (e) { console.error(e); $('fade').classList.remove('on'); tower.shut = busy = false; hint('That floor could not load. Check your connection and try again.', 6000); return; }
-  await wait(cab ? 1100 : 250); place(i, cab ? x : 20, cab ? y : 21.8, cab ? me.yaw : 0); await wait(80); $('fade').classList.remove('on'); busy = false; if (cab) { cabIn = true; tower.shut = true; await wait(500); tower.shut = false; me.faceDoor = 1; } hint(FLOORS[i].d, 5000);
+  await wait(cab ? 1100 : 250); place(i, cab ? x : 20, cab ? y : 21.8, cab ? me.yaw : 0); await wait(80); $('fade').classList.remove('on'); busy = false; if (cab) { cabIn = true; tower.shut = true; SND.play('chime', .8); await wait(500); tower.shut = false; me.faceDoor = 1; } hint(FLOORS[i].d, 5000);
 }
 function move(dt) {
+  if (me.dive) return; if (me.step > 0) { const d = Math.min(me.step, dt * 2.2); me.step -= d; if (ground(me.x, me.y + d, me.z) !== null) me.y += d; }
   let f = (key.KeyW || key.ArrowUp ? 1 : 0) - (key.KeyS || key.ArrowDown ? 1 : 0) - joy.y, r = (key.KeyD || key.ArrowRight ? 1 : 0) - (key.KeyA || key.ArrowLeft ? 1 : 0) + joy.x; const l = Math.hypot(f, r);
   if (me.faceDoor) { const d = Math.atan2(Math.sin(-me.yaw), Math.cos(me.yaw)); me.yaw += d * Math.min(1, dt * 4); if (Math.abs(d) < .03 || l > .08) me.faceDoor = 0; }
   if (l > .08 && !busy) { if (me.sit) stand();
-    if (l > 1) { f /= l; r /= l; } const v = (key.ShiftLeft ? 6 : 3.4) * dt, s = Math.sin(me.yaw), c = Math.cos(me.yaw), dx = (s * f - c * r) * v, dy = -(c * f + s * r) * v; // yaw 0 looks at the window
+    if (l > 1) { f /= l; r /= l; } const v = (key.ShiftLeft ? 6 : 3.4) * dt, s = Math.sin(me.yaw), c = Math.cos(me.yaw), dx = (s * f - c * r) * v, dy = -(c * f + s * r) * v, ox = me.x, oy = me.y; // yaw 0 looks at the window
     let n = Math.max(1, Math.ceil(v / .12)); while (n--) { const k = Math.max(1, Math.ceil(v / .12)), a = dx / k, b = dy / k; for (const [p, q] of [[a, b], [a, 0], [0, b]]) { if (!p && !q) continue; const g = ground(me.x + p, me.y + q, me.gz ?? me.z); if (g !== null) { me.x += p; me.y += q; me.gz = g; break; } } }
-    me.fl = tower.at(me.gz ?? me.z); ui(); }
+    me.fl = tower.at(me.gz ?? me.z); ui(); walked += Math.hypot(me.x - ox, me.y - oy); if (walked > .82) { walked = 0; SND.play('step', tower.soft(me) ? .1 : .34, .92 + Math.random() * .16); }
+    atScreen(dt, dy < -v * .35); } else atScreen(dt, false);
   if (!me.sit && inOffice() && hatchBusy() && inR(me.x, me.y, 17.1, 9.85, 22.9, 13.15)) me.y += (me.y > 11.5 ? 1 : -1) * dt * 3.5; // step off before it opens
   const g = ground(me.x, me.y, me.z); me.gz = g ?? me.gz ?? me.z; if (me.sit) me.gz = .9; me.z += (me.gz - me.z) * Math.min(1, dt * 11);
 }
+// walk into a game screen: it ripples, you pass through, and the game opens
+let push = 0, walked = 0; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function atScreen(dt, toward) { const p = tower.floor[me.fl]?.portals.find(p => Math.abs(me.x - p.x) < 1.75 && me.y < p.y + 1.15); $('enter').hidden = !p || busy; if (p && $('enter').dataset.id !== p.id) { $('enter').dataset.id = p.id; $('enter').textContent = 'Enter ' + p.n; }
+  push = p && toward && me.y < p.y + .62 ? push + dt : 0; if (push > .1) dive(p); }
+async function dive(p) { if (busy) return; busy = true; push = 0; $('enter').hidden = true; panel(false); tower.need(me.fl); const a = { x: me.x, y: me.y, yaw: Math.atan2(Math.sin(me.yaw), Math.cos(me.yaw)), pitch: me.pitch }, T = calm ? 500 : 1500, t0 = performance.now(); SND.play('portal', 1.1, .9); navigator.vibrate?.(30); $('dive').style.backgroundImage = `url(${new URL('./assets/games/' + p.id + '.webp', import.meta.url).href})`; me.dive = true;
+  await new Promise(done => { const s = () => { const k = Math.min(1, (performance.now() - t0) / T), e = k * k * (3 - 2 * k); me.x = a.x + (p.x - a.x) * Math.min(1, e * 1.6); me.y = a.y + (p.y + .1 - a.y) * e * e; me.yaw = a.yaw * (1 - Math.min(1, e * 1.5)); me.pitch = a.pitch * (1 - e); me.z += (FLOORS[me.fl].z - .52 * e - me.z) * .2; p.diving = Math.max(.001, (k - .35) / .65); if (k > .8) $('dive').classList.add('on'); k < 1 ? setTimeout(s, 12) : done(); }; s(); });
+  await wait(260); SND.hush(); try { history.replaceState(null, '', '?from=' + p.id); } catch { } location.href = 'play.html?g=' + p.id; }
+function emerge(id) { const g = GAMES[id], i = g ? FLOORS.findIndex(f => f.g === g.f) : -1, p = i < 0 ? null : tower.portal(i, id); if (!p) return false; for (const q of tower.floor[i].portals) q.diving = undefined; me.dive = false; busy = false; p.amp = 1.6; place(i, p.x, p.y + 1, 0); me.step = 1.6; $('dive').classList.remove('on'); SND.back(); return true; }
+addEventListener('pageshow', e => { if (e.persisted && ready) emerge(new URLSearchParams(location.search).get('from')); });
 function stand() { me.sit = false; me.x = 18.6; me.y = 3.1; me.gz = me.z = .9; ui(); }
 const ray = new THREE.Raycaster(), desk = new THREE.Box3(new THREE.Vector3(14, .9, -5.4), new THREE.Vector3(26, 1.78, -4.2));
-function tapAt(px, py) { if (!inOffice()) return false; ray.setFromCamera(new THREE.Vector2(px / W * 2 - 1, 1 - py / H * 2), cam); if (ray.ray.intersectsBox(desk)) { tapDesk(); return true; } return false; }
+function tapAt(px, py) { if (me.fl < VAULT && !$('enter').hidden && Math.cos(me.yaw) > .5 && py < H * .8) { const p = tower.portal(me.fl, $('enter').dataset.id); if (p && me.y < p.y + 1.15) { dive(p); return true; } } if (!inOffice()) return false; ray.setFromCamera(new THREE.Vector2(px / W * 2 - 1, 1 - py / H * 2), cam); if (ray.ray.intersectsBox(desk)) { tapDesk(); return true; } return false; }
 // the page can be turned on its side: screen points become picture points
 const pt = e => rot ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
 const ptr = new Map(); canvas.addEventListener('pointerdown', e => { const [x, y] = pt(e); ptr.set(e.pointerId, { x, y, m: 0, t: e.timeStamp }); try { canvas.setPointerCapture(e.pointerId); } catch { } });
@@ -216,10 +223,13 @@ canvas.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if
 const up = e => { const p = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (p && e.type === 'pointerup' && p.m < 12 && e.timeStamp - p.t < 600) tapAt(...pt(e)); }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 const js = $('joy'), nub = $('nub'); let jid = null; const jm = e => { const b = js.getBoundingClientRect(), R = b.width / 2; let x = (e.clientX - b.left - R) / (R * .7), y = (e.clientY - b.top - R) / (R * .7); if (rot) [x, y] = [y, -x]; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } joy.x = x; joy.y = y; nub.style.transform = `translate(${x * R * .55}px,${y * R * .55}px)`; };
 js.addEventListener('pointerdown', e => { jid = e.pointerId; try { js.setPointerCapture(jid); } catch { } jm(e); }); js.addEventListener('pointermove', e => { if (e.pointerId === jid) jm(e); }); const je = e => { if (e.pointerId === jid) { jid = null; joy.x = joy.y = 0; nub.style.transform = ''; } }; js.addEventListener('pointerup', je); js.addEventListener('pointercancel', je);
-addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; key[e.code] = 1; if (e.code === 'Escape') panel(false); if ((e.code === 'KeyE' || e.code === 'Space') && inOffice()) { e.preventDefault(); if (!e.repeat) tapDesk(); } if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', e => key[e.code] = 0); addEventListener('blur', () => { for (const k in key) key[k] = 0; });
+addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; key[e.code] = 1; if (e.code === 'Escape') panel(false); if (e.code === 'Enter' && !$('enter').hidden) $('enter').click(); if ((e.code === 'KeyE' || e.code === 'Space') && inOffice()) { e.preventDefault(); if (!e.repeat) tapDesk(); } if (e.code.startsWith('Arrow')) e.preventDefault(); }); addEventListener('keyup', e => key[e.code] = 0); addEventListener('blur', () => { for (const k in key) key[k] = 0; });
+$('enter').onclick = () => { const p = tower.portal(me.fl, $('enter').dataset.id); if (p) dive(p); };
+$('snd').onclick = () => { $('snd').textContent = SND.toggle() ? 'Sound is on' : 'Sound is off'; }; $('snd').textContent = SND.on ? 'Sound is on' : 'Sound is off';
+addEventListener('click', e => { if (e.target.closest('button')) SND.play('click', .35); });
 $('chair').onclick = () => { go('chair'); hint('Tap your desk', 6000); }; $('stand').onclick = stand;
 $('lifts').onclick = () => panel($('panel').hidden, cabIn); $('pclose').onclick = () => panel(false);
-for (let i = 6; i >= 0; i--) { const b = document.createElement('button'), t = document.createElement('b'); t.textContent = i + 1; b.append(t, FLOORS[i].n); b.dataset.f = i; b.onclick = () => travel(i); $('floors').append(b); }
+for (let i = TOP; i >= 0; i--) { const b = document.createElement('button'), t = document.createElement('b'); t.textContent = i + 1; b.append(t, FLOORS[i].n); b.dataset.f = i; b.onclick = () => travel(i); $('floors').append(b); }
 // sideways: ask the phone to turn the page; if it will not, turn the picture itself
 let rot = false, W = innerWidth, H = innerHeight, want = false;
 const orient = () => { rot = want && innerWidth < innerHeight; document.documentElement.classList.toggle('rot', rot); W = rot ? innerHeight : innerWidth; H = rot ? innerWidth : innerHeight; document.documentElement.classList.toggle('low', H < 520); $('stage').style.width = W + 'px'; $('stage').style.height = H + 'px'; $('side').textContent = want ? 'Upright view' : 'Sideways view'; $('side').hidden = !touch || (!want && innerWidth > innerHeight); };
@@ -233,10 +243,10 @@ function size() { orient(); const w = W, h = H, [pr, mr, bl] = Q[q], p = Math.mi
 addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 200));
 let ready = false, last = 0, acc = 0, fr = 0;
 function frame(now) {
-  const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now;
+  const raw = (now - last) / 1000, dt = clamp(raw, 0, .05); last = now;
   if (S.dir) { S.t += S.dir * dt; if (S.t >= LEN || S.t <= 0) { S.t = clamp(S.t, 0, LEN); const u = S.dir > 0; S.dir = 0; hint(u ? 'Tap the desk again to send it back down' : 'Tap the desk to raise the tablet', 5000); } }
   S.up += ((S.t > 0 || S.dir ? 1 : 0) - S.up) * Math.min(1, dt * 2.2); // you rise from the chair to watch the floor open
-  S.lit += ((S.t > 0 || S.dir ? 1 : 0) - S.lit) * Math.min(1, dt * 3); screenMat.emissiveIntensity = 1.5 + .12 * Math.sin(now / 700) * (1 - S.lit) + 2.2 * S.lit; move(dt); pose(); mirror.y.value = FLOORS[me.fl].z; office.visible = me.fl === 6 && me.y < 24.2 || me.fl === 5 && S.t > .9; tower.update(me, dt, S.t > .9 && inOffice());
+  S.lit += ((S.t > 0 || S.dir ? 1 : 0) - S.lit) * Math.min(1, dt * 3); screenMat.emissiveIntensity = 1.5 + .12 * Math.sin(now / 700) * (1 - S.lit) + 2.2 * S.lit; move(dt); pose(); mirror.y.value = FLOORS[me.fl].z; office.visible = me.fl === TOP && me.y < 24.2 || me.fl === VAULT && S.t > .9; tower.update(me, dt, S.t > .9 && inOffice());
   const sh = S.shake * .006 * (matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1); cam.position.set(me.x + Math.sin(now * .071) * sh, me.z + (me.sit ? 1.32 + .56 * S.up : me.eye) + Math.sin(now * .093) * sh, -(me.y + (me.sit ? .5 * S.up : 0))); cam.rotation.set(me.pitch - (me.sit ? .12 * S.up : 0), me.yaw + 0, 0);
   // yaw 0 faces the window (+z in three)
   cam.rotation.y += Math.PI; cam.updateMatrixWorld();
@@ -245,6 +255,6 @@ function frame(now) {
   renderMirror(); composer.render();
   if (ready && raw < .5) { acc += raw; fr++; if (fr >= 50) { const f = fr / acc; acc = fr = 0; if (f < 27 && q > 0 && !window.__lock) { q--; size(); } } }
 }
-build().then(() => { size(); go('door'); pose(); ready = true; last = performance.now(); renderer.setAnimationLoop(frame); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 900); hint(touch ? 'Walk with the left stick. Drag to look around. Doors open when you walk up to them.' : 'Walk with W A S D. Drag to look around. Doors open when you walk up to them.', 9000); if (!touch) $('joy').hidden = true; tower.rest(); })
+build().then(async () => { const id = new URLSearchParams(location.search).get('from'), g = GAMES[id]; tower.onDoor = t => SND.play('door', t === 'lift' ? .5 : .75, t === 'main' ? .85 : 1); await Promise.all([0, 1, 2].map(i => tower.need(i).then(step))); size(); if (!emerge(id)) { place(0, 20, 2.2, Math.PI); } pose(); ready = true; last = performance.now(); renderer.setAnimationLoop(frame); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 900); hint(touch ? 'Walk with the left stick. Drag to look around. The lifts are straight ahead.' : 'Walk with W A S D. Drag to look around. The lifts are straight ahead.', 9000); if (!touch) $('joy').hidden = true; tower.rest(); })
   .catch(e => { console.error(e); $('msg').textContent = 'The tower could not load. Close this page and open it again.'; });
-window.office = { step(dt) { key.KeyW = 1; move(dt); key.KeyW = 0; }, get tower() { return tower; }, ground, travel, place, FLOORS, me, S, go, tapDesk, tapAt, free, floorAt, cam, scene, renderer, G, get q() { return q; } };
+window.office = { dive, emerge, SND, TOP, VAULT, get busy() { return busy; }, step(dt) { key.KeyW = 1; move(dt); key.KeyW = 0; }, get tower() { return tower; }, ground, travel, place, FLOORS, me, S, go, tapDesk, tapAt, free, floorAt, cam, scene, renderer, G, get q() { return q; } };

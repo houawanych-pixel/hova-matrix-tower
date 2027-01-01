@@ -1,0 +1,3 @@
+export default async p => { await p.evaluate(() => { const o = window.office; o.go('chair'); o.S.t = 9; o.S.dir = 0; }); await p.waitForTimeout(3000);
+ await p.evaluate(() => { window.office.S.t = 1.5; window.office.S.dir = -1; }); await p.waitForFunction(() => window.office.S.dir === 0 && window.office.S.t === 0, null, { timeout: 100000 }); console.log('desktop down ok', await p.evaluate(() => [window.office.G.tablet.position.y, window.office.G.hatch_R.position.x]));
+ await p.evaluate(() => window.office.go('door')); await p.keyboard.down('KeyW'); await p.waitForTimeout(6000); await p.keyboard.up('KeyW'); console.log('desktop walk', await p.evaluate(() => window.office.me.y)); };

@@ -1,0 +1,16 @@
+from stage1 import *; import rend as R, bmesh
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+O=stage1()
+bm=bmesh.new(); bm.from_mesh(O['walls'].data); print([[tuple(round(c,3) for c in v.co) for v in e.verts] for e in bm.edges if len(e.link_faces)==1])
+R.setup(1280,720,32); R.world((.35,.5,.8),.7)
+for x in(11,20,29):
+    for y in(7,15): R.area('a',(x,y,7.7),5,4,260,(1,.95,.88))
+v=R.area('v',(20,11.5,-.5),4,2,60,(.4,.6,1))
+R.cam((20,19.3,1.7),(20,4,2.4),80); R.shot('out/s1_doors.png')
+R.cam((20,3.0,2.3),(20,15,1.0),85); R.shot('out/s1_chair.png')
+O['hatch_L'].location=(-2.55,0,-.34); O['hatch_R'].location=(2.55,0,-.34)
+R.cam((25.5,15.5,3.6),(19.6,11,-2.2),62); R.shot('out/s1_hatch.png')
+O['hatch_L'].location=O['hatch_R'].location=(0,0,0)
+O['ceiling'].hide_render=True; R.world((1,1,1),1.0)
+R.S.render.resolution_x=1680; R.S.render.resolution_y=880; R.cam((20,10,40),(20,10,0),ortho=42); R.shot('out/s1_top.png')
+R.setup(1280,720,32); R.cam((20,34,24),(20,8.6,0),52); R.shot('out/s1_bird.png')

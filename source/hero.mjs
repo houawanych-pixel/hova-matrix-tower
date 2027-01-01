@@ -1,0 +1,2 @@
+export default async p => { await p.addStyleTag({ content: '#where,#hint,.row,#joy,#panel{display:none!important}' });
+  for (const [n, a, pi] of [['hero', [0, 20, 18.6, 0], .1], ['lobby2', [0, 12.3, 15.5, .55], .1], ['card', [6, 20, 18.6, 0], .04], ['up', [0, 20, 1.6, 3.14], .42]]) { await p.evaluate(([a, pi]) => { window.office.place(...a); window.office.me.pitch = pi; }, [a, pi]); await p.waitForTimeout(9000); await p.screenshot({ path: `../out/h_${n}.png` }); } };
