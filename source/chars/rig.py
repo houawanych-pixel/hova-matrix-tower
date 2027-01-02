@@ -32,9 +32,9 @@ def rig(n):
         X=lambda o:c+g*o
         S=np.array([X(sx),sy,zb-.01]); Wp=np.array([X(wx),wy,dep(X(wx),wy,zb-.16)]); T=np.array([X(tx),ty,dep(X(tx-.01),ty+.02,zb-.2)]); E=(S*.49+Wp*.51); E[2]=dep(E[0],E[1],zb-.13) if n not in('A8','B2','B8','A9') else E[2]-.02; E[2]=np.clip(E[2],min(S[2],Wp[2])-.05,max(S[2],Wp[2])+.02)
         P['shoulder'+s]=np.array([X(.025),sy+.01,zb+.05]); P['upper_arm'+s]=S; P['forearm'+s]=E; P['hand'+s]=Wp; TIP[s]=T
-        ft=v[(v[:,1]<.07)&(np.abs(v[:,0]-X(ax))<.09)]; za=np.percentile(ft[:,2],3)+.07; zt=np.percentile(ft[:,2],97)
+        ft=v[(v[:,1]<.07)&(g*(v[:,0]-c)>.02)]; ft=ft[np.abs(ft[:,0]-np.median(ft[:,0]))<.16]; zt=np.percentile(ft[:,2],98); za=max(np.percentile(ft[:,2],3)+.07,zt-.245); tipx=np.median(ft[ft[:,2]>zt-.05][:,0])
         H=np.array([X(.088),.935,zb]); A=np.array([X(ax-.012),hz+.01,za]); Kn=H*.49+A*.51; Kn[2]=max(Kn[2],(H[2]+A[2])/2)+.015
-        P['thigh'+s]=H; P['shin'+s]=Kn; P['foot'+s]=A; P['toe'+s]=np.array([X(ax+.005),.03 if hz<.11 else .05,za+(zt-za)*.55]); TIP['f'+s]=np.array([X(ax+.01),.03,zt])
+        P['thigh'+s]=H; P['shin'+s]=Kn; P['foot'+s]=A; P['toe'+s]=np.array([A[0]+(tipx-A[0])*.58,.03 if hz<.11 else .05,za+(zt-za)*.58]); TIP['f'+s]=np.array([tipx,.03,zt])
     P['hips'][1]=.917
     # bind pose: library bone directions turned to this character's A-pose
     BW=[]
@@ -72,14 +72,18 @@ def rig(n):
     for s,g in(('.L',1),('.R',-1)):
         # legs
         H,Kn,A,T=P['thigh'+s],P['shin'+s],P['foot'+s],TIP['f'+s]; d1,_=seg(v,H,Kn); d2,p2=seg(v,Kn,A); r1,r2=.118*lk,.10*lk; side=g*x>-.004
-        leg=(np.minimum(d1/r1,d2/r2)<1)&(y<.97)&side&~hair; foot=(y<hz+.05)&(np.abs(x-g*ax)<.10)&side&(z+zb>A[2]-.13)
+        leg=(np.minimum(d1/r1,d2/r2)<1)&(y<.97)&side&~hair; ap=np.clip((v[:,2]-A[2])/max(T[2]-A[2],.05),-.3,1.1); fx=A[0]+(T[0]-A[0])*ap; near=np.abs(v[:,0]-fx)<.13; foot=(y<hz+.05)&near&side&(v[:,2]>A[2]-.13); shoe=near&side&(v[:,2]>A[2]+.035)&(y<hz+.045-.25*np.maximum(v[:,2]-A[2]-.10,0)); foot|=shoe
+        if n not in COAT and n not in SKIRT: leg|=(y<SHORT.get(n,.86))&side&~hair&(v[:,1]>0)
         if n in SKIRT: leg&=(d2<.085*lk)&(y<.62)|(n=='B3')&(g>0)&(z>-.02)&(d1<.10)
-        leg|=foot; lw=np.zeros_like(w); kb=ss(-.07,.07,p2); fb=ss(hz+.045,hz-.035,y)*1. if 0 else 1-ss(hz-.03,hz+.05,y); fb=np.where(foot,fb,0); tb=ss(P['toe'+s][2]-.03,P['toe'+s][2]+.03,v[:,2])*fb; up=ss(.80,.97,y)*(1 if n not in SKIRT else 0)
+        leg|=foot; lw=np.zeros_like(w); kb=ss(-.07,.07,p2); fb=ss(hz+.045,hz-.035,y)*1. if 0 else 1-ss(hz-.03,hz+.05,y); fb=np.where(shoe,1,fb); fb=np.where(foot,fb,0); tb=ss(P['toe'+s][2]-.03,P['toe'+s][2]+.03,v[:,2])*fb; up=ss(.80,.97,y)*(1 if n not in SKIRT else 0)
         lw[:,ID['toe'+s]]=tb; lw[:,ID['foot'+s]]=fb-tb; lw[:,ID['shin'+s]]=(1-fb)*kb; lw[:,ID['thigh'+s]]=(1-fb)*(1-kb)*(1-up); lw[:,ID['hips']]+=(1-fb)*(1-kb)*up; mid=ss(-.002,.05,g*x)*.5+.5; oth='.R' if s=='.L' else '.L'; m_=(1-mid)*(y>.7); lw[:,ID['thigh'+oth]]+=lw[:,ID['thigh'+s]]*m_; lw[:,ID['thigh'+s]]*=1-m_
         w[leg]=lw[leg]; cls[leg]=2
         # arms
         S,E,Wp,T=P['upper_arm'+s],P['forearm'+s],P['hand'+s],TIP[s]; D=(Wp-S)/np.linalg.norm(Wp-S); da,pa=seg(v,S,E); db,pb=seg(v,E,Wp); dc,pc=seg(v,Wp,T+(T-Wp)*.2); ratio=np.minimum(np.minimum(da/(.105*k),db/(.095*k)),dc/.095); pr=(v-S)@D; out=g*x-sx
-        arm=(ratio<1)&(pr>-.05)&~hair&(y<sy+.16)&~((pa<.18)&(g*x<sx-.045)); aw=np.zeros_like(w); sb=ss(-.05,.07,np.minimum(pr,out+.02+np.maximum(0,sy-y)*.15)+.0); eb=ss(-.045,.045,pb); wb=ss(-.03,.03,pc)
+        arm=(ratio<1)&(pr>-.05)&~hair&(y<sy+.16)&~((pa<.18)&(g*x<sx-.045)); 
+        if n not in('A1','A7','A9','B1','B3','B7'): # fingertips by their skin colour, so none is left behind on a holster or coat
+            sk=(col[:,0]>.5)&(col[:,0]>col[:,1]*1.14)&(col[:,1]>col[:,2]*1.08)&(col[:,2]>.2); arm|=sk&(dc<(.19 if n not in COAT else .15))&(pc>-.01)&(g*x>.12)
+        aw=np.zeros_like(w); sb=ss(-.05,.07,np.minimum(pr,out+.02+np.maximum(0,sy-y)*.15)+.0); eb=ss(-.045,.045,pb); wb=ss(-.03,.03,pc)
         aw[:,ID['hand'+s]]=wb; aw[:,ID['forearm'+s]]=(1-wb)*eb; aw[:,ID['upper_arm'+s]]=(1-wb)*(1-eb); tr=trunk(np.minimum(y,1.44)); tr2=tr*.6; tr2[:,ID['shoulder'+s]]+=.4; aw=aw*sb[:,None]+tr2*(1-sb)[:,None]
         w[arm]=aw[arm]; cls[arm]=np.where(sb[arm]*(1-eb[arm]*0)>.5,1,0); cls[arm&(eb>.5)]=5
     # drop faces that weld a hand or sleeve to coat, skirt, leg or hair
@@ -89,7 +93,7 @@ def rig(n):
     nc,lb=connected_components(coo_matrix((np.ones(len(f2)*2),(np.r_[f2[:,0],f2[:,1]],np.r_[f2[:,1],f2[:,2]])),shape=(len(v),)*2),directed=False); sz=np.bincount(lb[f2[:,0]],minlength=nc); drop=np.zeros(nc,bool); moved=0
     for q in np.where((sz>0)&(sz<sz.max()*.25))[0]: # loose bits: fingertips go with the hand, crumbs go
         m_=lb==q; ce=v[m_].mean(0); s=min(('.L','.R'),key=lambda s:np.linalg.norm(ce-TIP[s]))
-        if np.linalg.norm(ce-TIP[s])<.15 and (cls[m_]==5).mean()<.5: w[m_]=0; w[m_,ID['hand'+s]]=1; moved+=1
+        if np.linalg.norm(ce-TIP[s])<.15 or seg(ce[None],P['hand'+s],TIP[s])[0][0]<.10: w[m_]=0; w[m_,ID['hand'+s]]=1; moved+=1
         elif sz[q]<14: drop[q]=True
     k_=~drop[lb[f2[:,0]]]; f2=f2[k_]; uv=uv[k_]
     e=np.r_[f2[:,[0,1]],f2[:,[1,2]],f2[:,[2,0]]]; e=np.r_[e,e[:,::-1]]; A_=coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),shape=(len(v),)*2).tocsr(); A_.data[:]=1; dg=np.asarray(A_.sum(1)).ravel(); Dn=diags(1/np.maximum(dg,1))
@@ -103,7 +107,11 @@ def rig(n):
     nodes=[]; 
     for i,b in enumerate(BN):
         loc=(np.linalg.inv(BW[PA[i]]) if PA[i]>=0 else np.eye(4))@BW[i]; nodes.append(dict(name=nm(b).replace('.','_'),translation=[float(q) for q in loc[:3,3]],rotation=[float(q) for q in m2q(loc[:3,:3])],children=[k_ for k_,p_ in enumerate(PA) if p_==i]))
-    nodes[1]['extras']=dict(lift=round(float(lift),4))
+    SL=[]
+    for s in('.L','.R'):
+        A,T,B=P['foot'+s]-off,TIP['f'+s]-off,P['toe'+s]-off; iF=np.linalg.inv(BW[ID['foot'+s]]); iT=np.linalg.inv(BW[ID['toe'+s]]); lp=lambda m,q:[round(float(z),4) for z in (m@np.r_[q,1])[:3]]
+        SL.append([lp(iF,[A[0],0,A[2]-.055]),lp(iF,[B[0],0,B[2]]),lp(iT,[T[0],.004,T[2]-.02])])
+    nodes[1]['extras']=dict(lift=round(float(lift),4),sole=SL)
     for q in nodes: q['children'] or q.pop('children')
     nodes.append(dict(name='body',mesh=0,skin=0)); ibm=np.array([np.linalg.inv(m).T for m in BW],'<f4')
     bufs=[(v[vi].astype('<f4'),'VEC3',5126),(nr[vi].astype('<f4'),'VEC3',5126),(UV.astype('<f4'),'VEC2',5126),(top[vi].astype('u1'),'VEC4',5121),(tw[vi].astype('<f4'),'VEC4',5126),(ix,'SCALAR',5123),(ibm.reshape(-1,16),'MAT4',5126)]; o=b''; bv=[]; ac=[]
