@@ -1,0 +1,1 @@
+export default async p => { await p.evaluate(() => { office.duel.seen = true; }); await p.touchscreen.tap(200, 400); await p.waitForTimeout(1200); console.log('full after first tap', await p.evaluate(() => !!document.fullscreenElement)); };
